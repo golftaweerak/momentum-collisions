@@ -11,10 +11,11 @@
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" type="image/svg+xml" href="./assets/icon.svg">
   <link rel="stylesheet" href="./share/aurora-shell.css?v=10">
-  <link rel="stylesheet" href="./styles/main.css?v=11">
+  <link rel="stylesheet" href="./share/physics-lab-shell.css?v=10">
+  <link rel="stylesheet" href="./styles/main.css?v=14">
 </head>
 
-<body class="mc-stage-view">
+<body class="pl-stage-view">
   <a href="#panelStage" class="gg-skip-link">ข้ามไปยังภาพจำลอง</a>
   <header class="app-header gg-topbar">
     <div class="gg-topbar-left">
@@ -134,194 +135,194 @@
         </button>
       </div>
       <div class="gg-sidebar-body">
-        <div class="mc-sb-tabs" role="tablist" aria-label="แท็บย่อยแผงควบคุม">
-          <button type="button" class="mc-sb-tab is-active" data-sb-tab="params" role="tab" aria-selected="true">ตัวแปร</button>
-          <button type="button" class="mc-sb-tab" data-sb-tab="discover" role="tab" aria-selected="false">ภารกิจ</button>
-          <button type="button" class="mc-sb-tab" data-sb-tab="layers" role="tab" aria-selected="false">แสดงผล</button>
+        <div class="pl-sb-tabs" role="tablist" aria-label="แท็บย่อยแผงควบคุม">
+          <button type="button" class="pl-sb-tab is-active" data-sb-tab="params" role="tab" aria-selected="true">ตัวแปร</button>
+          <button type="button" class="pl-sb-tab" data-sb-tab="discover" role="tab" aria-selected="false">ภารกิจ</button>
+          <button type="button" class="pl-sb-tab" data-sb-tab="layers" role="tab" aria-selected="false">แสดงผล</button>
         </div>
 
-        <div class="mc-sb-pane" data-sb-pane="params">
-          <div class="mc-seg mc-charts-param-switch" id="mcChartsParamSwitch" hidden role="group" aria-label="เลือกหัวข้อตัวแปรสำหรับกราฟ">
-            <button type="button" class="mc-seg-btn is-active" data-chart-param="1">แรงดล</button>
-            <button type="button" class="mc-seg-btn" data-chart-param="2A">ชน 1D</button>
-            <button type="button" class="mc-seg-btn" data-chart-param="3A">ชน 2D</button>
-            <button type="button" class="mc-seg-btn" data-chart-param="4">ลูกตุ้ม</button>
+        <div class="pl-sb-pane" data-sb-pane="params">
+          <div class="pl-seg pl-charts-param-switch" id="mcChartsParamSwitch" hidden role="group" aria-label="เลือกหัวข้อตัวแปรสำหรับกราฟ">
+            <button type="button" class="pl-seg-btn is-active" data-chart-param="1">แรงดล</button>
+            <button type="button" class="pl-seg-btn" data-chart-param="2A">ชน 1D</button>
+            <button type="button" class="pl-seg-btn" data-chart-param="3A">ชน 2D</button>
+            <button type="button" class="pl-seg-btn" data-chart-param="4">ลูกตุ้ม</button>
           </div>
           <!-- Mode 1: Impulse & Crumple Zone -->
-          <div class="gg-rpg-card mc-card mc-subview-group" data-param-subview="1">
-            <h3 class="mc-card-title">แรงดล &amp; โซนยุบตัว</h3>
-            <div class="mc-seg">
-              <button type="button" class="mc-seg-btn is-active" data-wall-type="concrete">กำแพงคอนกรีตแข็ง</button>
-              <button type="button" class="mc-seg-btn" data-wall-type="crumple">กันชนยุบตัว / สปริง</button>
+          <div class="gg-rpg-card pl-card pl-subview-group" data-param-subview="1">
+            <h3 class="pl-card-title">แรงดล &amp; โซนยุบตัว</h3>
+            <div class="pl-seg">
+              <button type="button" class="pl-seg-btn is-active" data-wall-type="concrete">กำแพงคอนกรีตแข็ง</button>
+              <button type="button" class="pl-seg-btn" data-wall-type="crumple">กันชนยุบตัว / สปริง</button>
             </div>
-            <div class="mc-field">
-              <div class="mc-field-head"><label for="slMassKg">มวลรถทดลอง (<span data-latex="m">m</span>)</label><span class="mc-val" id="slMassKgVal">1,000 kg</span></div>
+            <div class="pl-field">
+              <div class="pl-field-head"><label for="slMassKg">มวลรถทดลอง (<span data-latex="m">m</span>)</label><span class="pl-val" id="slMassKgVal">1,000 kg</span></div>
               <input type="range" id="slMassKg" min="200" max="2500" step="50" value="1000">
             </div>
-            <div class="mc-field">
-              <div class="mc-field-head"><label for="slUMs">ความเร็วก่อนชน (<span data-latex="u">u</span>)</label><span class="mc-val" id="slUMsVal">15 m/s</span></div>
+            <div class="pl-field">
+              <div class="pl-field-head"><label for="slUMs">ความเร็วก่อนชน (<span data-latex="u">u</span>)</label><span class="pl-val" id="slUMsVal">15 m/s</span></div>
               <input type="range" id="slUMs" min="4" max="30" step="1" value="15">
             </div>
-            <div class="mc-field">
-              <div class="mc-field-head"><label for="slDeltaT">เวลาปะทะ (<span data-latex="\Delta t">Δt</span>)</label><span class="mc-val" id="slDeltaTVal">0.04 s</span></div>
+            <div class="pl-field">
+              <div class="pl-field-head"><label for="slDeltaT">เวลาปะทะ (<span data-latex="\Delta t">Δt</span>)</label><span class="pl-val" id="slDeltaTVal">0.04 s</span></div>
               <input type="range" id="slDeltaT" min="0.02" max="0.45" step="0.01" value="0.04">
             </div>
-            <div class="mc-field">
-              <div class="mc-field-head"><label for="slRestitution">สัมประสิทธิ์การคืนตัว (<span data-latex="e">e</span>)</label><span class="mc-val" id="slRestitutionVal">0.15</span></div>
+            <div class="pl-field">
+              <div class="pl-field-head"><label for="slRestitution">สัมประสิทธิ์การคืนตัว (<span data-latex="e">e</span>)</label><span class="pl-val" id="slRestitutionVal">0.15</span></div>
               <input type="range" id="slRestitution" min="0" max="1" step="0.05" value="0.15">
-              <p class="mc-field-hint"><span data-latex="e = |v|/|u|">e = |v|/|u|</span> • 0 = หยุดติดกำแพง, 1 = เด้งกลับเร็วเท่าเดิม</p>
+              <p class="pl-field-hint"><span data-latex="e = |v|/|u|">e = |v|/|u|</span> • 0 = หยุดติดกำแพง, 1 = เด้งกลับเร็วเท่าเดิม</p>
             </div>
-            <button type="button" class="mc-mini-btn" id="btnResetCam1">รีเซ็ตมุมกล้อง 3 มิติ</button>
+            <button type="button" class="pl-mini-btn" id="btnResetCam1">รีเซ็ตมุมกล้อง 3 มิติ</button>
           </div>
 
           <!-- Mode 2A: 1D Air Track -->
-          <div class="gg-rpg-card mc-card mc-subview-group" data-param-subview="2A" hidden>
-            <h3 class="mc-card-title">รางลมแอร์แทร็ก (1D)</h3>
-            <div class="mc-seg">
-              <button type="button" class="mc-seg-btn is-active" data-preset1d="equal-elastic">มวลเท่ากัน หยุดนิ่ง</button>
-              <button type="button" class="mc-seg-btn" data-preset1d="heavy-hits-light">ใหญ่ชนเบา (~2u1)</button>
-              <button type="button" class="mc-seg-btn" data-preset1d="sticky-inelastic">ชนติดกัน e=0</button>
+          <div class="gg-rpg-card pl-card pl-subview-group" data-param-subview="2A" hidden>
+            <h3 class="pl-card-title">รางลมแอร์แทร็ก (1D)</h3>
+            <div class="pl-seg">
+              <button type="button" class="pl-seg-btn is-active" data-preset1d="equal-elastic">มวลเท่ากัน หยุดนิ่ง</button>
+              <button type="button" class="pl-seg-btn" data-preset1d="heavy-hits-light">ใหญ่ชนเบา (~2u1)</button>
+              <button type="button" class="pl-seg-btn" data-preset1d="sticky-inelastic">ชนติดกัน e=0</button>
             </div>
-            <div class="mc-field">
-              <div class="mc-field-head"><label for="slM1">มวลรถ 1 (<span data-latex="m_1">m₁</span>)</label><span class="mc-val" id="slM1Val">2.0 kg</span></div>
+            <div class="pl-field">
+              <div class="pl-field-head"><label for="slM1">มวลรถ 1 (<span data-latex="m_1">m₁</span>)</label><span class="pl-val" id="slM1Val">2.0 kg</span></div>
               <input type="range" id="slM1" min="0.5" max="10" step="0.5" value="2.0">
             </div>
-            <div class="mc-field">
-              <div class="mc-field-head"><label for="slM2">มวลรถ 2 (<span data-latex="m_2">m₂</span>)</label><span class="mc-val" id="slM2Val">2.0 kg</span></div>
+            <div class="pl-field">
+              <div class="pl-field-head"><label for="slM2">มวลรถ 2 (<span data-latex="m_2">m₂</span>)</label><span class="pl-val" id="slM2Val">2.0 kg</span></div>
               <input type="range" id="slM2" min="0.5" max="10" step="0.5" value="2.0">
             </div>
-            <div class="mc-field">
-              <div class="mc-field-head"><label for="slU1">ความเร็วเริ่มต้น <span data-latex="u_1">u₁</span></label><span class="mc-val" id="slU1Val">4.0 m/s</span></div>
+            <div class="pl-field">
+              <div class="pl-field-head"><label for="slU1">ความเร็วเริ่มต้น <span data-latex="u_1">u₁</span></label><span class="pl-val" id="slU1Val">4.0 m/s</span></div>
               <input type="range" id="slU1" min="0.5" max="8" step="0.5" value="4.0">
             </div>
-            <div class="mc-field">
-              <div class="mc-field-head"><label for="slU2">ความเร็วเริ่มต้น <span data-latex="u_2">u₂</span></label><span class="mc-val" id="slU2Val">0.0 m/s</span></div>
+            <div class="pl-field">
+              <div class="pl-field-head"><label for="slU2">ความเร็วเริ่มต้น <span data-latex="u_2">u₂</span></label><span class="pl-val" id="slU2Val">0.0 m/s</span></div>
               <input type="range" id="slU2" min="-6" max="4" step="0.5" value="0.0">
             </div>
-            <div class="mc-field">
-              <div class="mc-field-head"><label for="slRestitution1d">สัมประสิทธิ์การคืนตัว (<span data-latex="e">e</span>)</label><span class="mc-val" id="slRestitution1dVal">1.00</span></div>
+            <div class="pl-field">
+              <div class="pl-field-head"><label for="slRestitution1d">สัมประสิทธิ์การคืนตัว (<span data-latex="e">e</span>)</label><span class="pl-val" id="slRestitution1dVal">1.00</span></div>
               <input type="range" id="slRestitution1d" min="0" max="1" step="0.05" value="1.0">
-              <p class="mc-field-hint"><span data-latex="e = \frac{v_{2n}-v_{1n}}{u_{1n}-u_{2n}}">e = (v₂ₙ−v₁ₙ)/(u₁ₙ−u₂ₙ)</span> • 0 = ไม่เด้งแนวตั้งฉาก, 1 = ยืดหยุ่นสมบูรณ์</p>
+              <p class="pl-field-hint"><span data-latex="e = \frac{v_{2n}-v_{1n}}{u_{1n}-u_{2n}}">e = (v₂ₙ−v₁ₙ)/(u₁ₙ−u₂ₙ)</span> • 0 = ไม่เด้งแนวตั้งฉาก, 1 = ยืดหยุ่นสมบูรณ์</p>
             </div>
-            <button type="button" class="mc-mini-btn" id="btnResetCam2">รีเซ็ตมุมกล้อง 3 มิติ</button>
+            <button type="button" class="pl-mini-btn" id="btnResetCam2">รีเซ็ตมุมกล้อง 3 มิติ</button>
           </div>
 
           <!-- Mode 2B: 1D Spring Explosion -->
-          <div class="gg-rpg-card mc-card mc-subview-group" data-param-subview="2B" hidden>
-            <h3 class="mc-card-title">การดีดตัวแยกส่วน (ระเบิด 1D)</h3>
-            <div class="mc-field">
-              <div class="mc-field-head"><label for="slExpM1">มวลก้อนซ้าย (<span data-latex="m_1">m₁</span>)</label><span class="mc-val" id="slExpM1Val">2.0 kg</span></div>
+          <div class="gg-rpg-card pl-card pl-subview-group" data-param-subview="2B" hidden>
+            <h3 class="pl-card-title">การดีดตัวแยกส่วน (ระเบิด 1D)</h3>
+            <div class="pl-field">
+              <div class="pl-field-head"><label for="slExpM1">มวลก้อนซ้าย (<span data-latex="m_1">m₁</span>)</label><span class="pl-val" id="slExpM1Val">2.0 kg</span></div>
               <input type="range" id="slExpM1" min="0.5" max="10" step="0.5" value="2.0">
             </div>
-            <div class="mc-field">
-              <div class="mc-field-head"><label for="slExpM2">มวลก้อนขวา (<span data-latex="m_2">m₂</span>)</label><span class="mc-val" id="slExpM2Val">6.0 kg</span></div>
+            <div class="pl-field">
+              <div class="pl-field-head"><label for="slExpM2">มวลก้อนขวา (<span data-latex="m_2">m₂</span>)</label><span class="pl-val" id="slExpM2Val">6.0 kg</span></div>
               <input type="range" id="slExpM2" min="0.5" max="10" step="0.5" value="6.0">
             </div>
-            <div class="mc-field">
-              <div class="mc-field-head"><label for="slSpringE">พลังงานสปริง (<span data-latex="E">E</span>)</label><span class="mc-val" id="slSpringEVal">24 J</span></div>
+            <div class="pl-field">
+              <div class="pl-field-head"><label for="slSpringE">พลังงานสปริง (<span data-latex="E">E</span>)</label><span class="pl-val" id="slSpringEVal">24 J</span></div>
               <input type="range" id="slSpringE" min="4" max="80" step="2" value="24">
             </div>
           </div>
 
           <!-- Mode 3A: 2D Glancing Collision -->
-          <div class="gg-rpg-card mc-card mc-subview-group" data-param-subview="3A" hidden>
-            <h3 class="mc-card-title">โต๊ะบิลเลียด 2 มิติ (ชนแฉลบ)</h3>
-            <div class="mc-field">
-              <div class="mc-field-head"><label for="slBRatio">ระยะเยื้องศูนย์ <span data-latex="b/(2R)">b/(2R)</span></label><span class="mc-val" id="slBRatioVal">0.55</span></div>
+          <div class="gg-rpg-card pl-card pl-subview-group" data-param-subview="3A" hidden>
+            <h3 class="pl-card-title">โต๊ะบิลเลียด 2 มิติ (ชนแฉลบ)</h3>
+            <div class="pl-field">
+              <div class="pl-field-head"><label for="slBRatio">ระยะเยื้องศูนย์ <span data-latex="b/(2R)">b/(2R)</span></label><span class="pl-val" id="slBRatioVal">0.55</span></div>
               <input type="range" id="slBRatio" min="-0.92" max="0.92" step="0.01" value="0.55">
             </div>
-            <div class="mc-field">
-              <div class="mc-field-head"><label for="slU1_2d">ความเร็วลูก 1 (<span data-latex="u_1">u₁</span>)</label><span class="mc-val" id="slU1_2dVal">4.5 m/s</span></div>
+            <div class="pl-field">
+              <div class="pl-field-head"><label for="slU1_2d">ความเร็วลูก 1 (<span data-latex="u_1">u₁</span>)</label><span class="pl-val" id="slU1_2dVal">4.5 m/s</span></div>
               <input type="range" id="slU1_2d" min="1.5" max="8.0" step="0.5" value="4.5">
             </div>
-            <div class="mc-field">
-              <div class="mc-field-head"><label for="slM1_2d">มวลลูก 1 (<span data-latex="m_1">m₁</span>)</label><span class="mc-val" id="slM1_2dVal">1.0 kg</span></div>
+            <div class="pl-field">
+              <div class="pl-field-head"><label for="slM1_2d">มวลลูก 1 (<span data-latex="m_1">m₁</span>)</label><span class="pl-val" id="slM1_2dVal">1.0 kg</span></div>
               <input type="range" id="slM1_2d" min="0.5" max="5" step="0.5" value="1.0">
             </div>
-            <div class="mc-field">
-              <div class="mc-field-head"><label for="slM2_2d">มวลลูก 2 (<span data-latex="m_2">m₂</span>)</label><span class="mc-val" id="slM2_2dVal">1.0 kg</span></div>
+            <div class="pl-field">
+              <div class="pl-field-head"><label for="slM2_2d">มวลลูก 2 (<span data-latex="m_2">m₂</span>)</label><span class="pl-val" id="slM2_2dVal">1.0 kg</span></div>
               <input type="range" id="slM2_2d" min="0.5" max="5" step="0.5" value="1.0">
             </div>
-            <div class="mc-field">
-              <div class="mc-field-head"><label for="slRestitution2d">สัมประสิทธิ์การคืนตัว (<span data-latex="e">e</span>)</label><span class="mc-val" id="slRestitution2dVal">1.00</span></div>
+            <div class="pl-field">
+              <div class="pl-field-head"><label for="slRestitution2d">สัมประสิทธิ์การคืนตัว (<span data-latex="e">e</span>)</label><span class="pl-val" id="slRestitution2dVal">1.00</span></div>
               <input type="range" id="slRestitution2d" min="0" max="1" step="0.05" value="1.0">
-              <p class="mc-field-hint"><span data-latex="e = \frac{v_{2n}-v_{1n}}{u_{1n}-u_{2n}}">e = (v₂ₙ−v₁ₙ)/(u₁ₙ−u₂ₙ)</span> • 0 = ไม่เด้งแนวตั้งฉาก, 1 = ยืดหยุ่นสมบูรณ์</p>
+              <p class="pl-field-hint"><span data-latex="e = \frac{v_{2n}-v_{1n}}{u_{1n}-u_{2n}}">e = (v₂ₙ−v₁ₙ)/(u₁ₙ−u₂ₙ)</span> • 0 = ไม่เด้งแนวตั้งฉาก, 1 = ยืดหยุ่นสมบูรณ์</p>
             </div>
-            <button type="button" class="mc-mini-btn" id="btnResetCam3A">รีเซ็ตมุมกล้อง 3 มิติ</button>
+            <button type="button" class="pl-mini-btn" id="btnResetCam3A">รีเซ็ตมุมกล้อง 3 มิติ</button>
           </div>
 
           <!-- Mode 3B: Newton's Cradle -->
-          <div class="gg-rpg-card mc-card mc-subview-group" data-param-subview="3B" hidden>
-            <h3 class="mc-card-title">เปลลูกตุ้มนิวตันโครเมียม</h3>
-            <div class="mc-field">
-              <div class="mc-field-head"><label for="slCradleLift">จำนวนลูกที่ง้าง</label><span class="mc-val" id="slCradleLiftVal">2 ลูก</span></div>
+          <div class="gg-rpg-card pl-card pl-subview-group" data-param-subview="3B" hidden>
+            <h3 class="pl-card-title">เปลลูกตุ้มนิวตันโครเมียม</h3>
+            <div class="pl-field">
+              <div class="pl-field-head"><label for="slCradleLift">จำนวนลูกที่ง้าง</label><span class="pl-val" id="slCradleLiftVal">2 ลูก</span></div>
               <input type="range" id="slCradleLift" min="1" max="4" step="1" value="2">
             </div>
-            <div class="mc-seg">
-              <button type="button" class="mc-seg-btn is-active" data-cradle-mode="real">ของจริง: ออก k ลูก (v)</button>
-              <button type="button" class="mc-seg-btn" data-cradle-mode="hypothetical-wrong">สมมติฐานผิด (p คงที่, Ek ผิด)</button>
+            <div class="pl-seg">
+              <button type="button" class="pl-seg-btn is-active" data-cradle-mode="real">ของจริง: ออก k ลูก (v)</button>
+              <button type="button" class="pl-seg-btn" data-cradle-mode="hypothetical-wrong">สมมติฐานผิด (p คงที่, Ek ผิด)</button>
             </div>
-            <button type="button" class="mc-mini-btn" id="btnResetCam3B">รีเซ็ตมุมกล้อง 3 มิติ</button>
+            <button type="button" class="pl-mini-btn" id="btnResetCam3B">รีเซ็ตมุมกล้อง 3 มิติ</button>
           </div>
 
           <!-- Mode 4: Ballistic Pendulum -->
-          <div class="gg-rpg-card mc-card mc-subview-group" data-param-subview="4" hidden>
-            <h3 class="mc-card-title">ลูกตุ้มขีปนศาสตร์ (2 ช่วง)</h3>
-            <div class="mc-field">
-              <div class="mc-field-head"><label for="slBulletMass">มวลกระสุน (<span data-latex="m">m</span>)</label><span class="mc-val" id="slBulletMassVal">20 g</span></div>
+          <div class="gg-rpg-card pl-card pl-subview-group" data-param-subview="4" hidden>
+            <h3 class="pl-card-title">ลูกตุ้มขีปนศาสตร์ (2 ช่วง)</h3>
+            <div class="pl-field">
+              <div class="pl-field-head"><label for="slBulletMass">มวลกระสุน (<span data-latex="m">m</span>)</label><span class="pl-val" id="slBulletMassVal">20 g</span></div>
               <input type="range" id="slBulletMass" min="5" max="80" step="5" value="20">
             </div>
-            <div class="mc-field">
-              <div class="mc-field-head"><label for="slBlockMass">มวลแท่งไม้ (<span data-latex="M">M</span>)</label><span class="mc-val" id="slBlockMassVal">1.98 kg</span></div>
+            <div class="pl-field">
+              <div class="pl-field-head"><label for="slBlockMass">มวลแท่งไม้ (<span data-latex="M">M</span>)</label><span class="pl-val" id="slBlockMassVal">1.98 kg</span></div>
               <input type="range" id="slBlockMass" min="0.5" max="5" step="0.02" value="1.98">
             </div>
-            <div class="mc-field">
-              <div class="mc-field-head"><label for="slBulletSpeed">ความเร็วกระสุน (<span data-latex="u">u</span>)</label><span class="mc-val" id="slBulletSpeedVal">300 m/s</span></div>
+            <div class="pl-field">
+              <div class="pl-field-head"><label for="slBulletSpeed">ความเร็วกระสุน (<span data-latex="u">u</span>)</label><span class="pl-val" id="slBulletSpeedVal">300 m/s</span></div>
               <input type="range" id="slBulletSpeed" min="100" max="550" step="10" value="300">
             </div>
-            <div class="mc-field">
-              <div class="mc-field-head"><label for="slPendulumLen">ความยาวเชือก (<span data-latex="L">L</span>)</label><span class="mc-val" id="slPendulumLenVal">1.50 m</span></div>
+            <div class="pl-field">
+              <div class="pl-field-head"><label for="slPendulumLen">ความยาวเชือก (<span data-latex="L">L</span>)</label><span class="pl-val" id="slPendulumLenVal">1.50 m</span></div>
               <input type="range" id="slPendulumLen" min="0.8" max="2.5" step="0.1" value="1.5">
             </div>
-            <button type="button" class="mc-mini-btn" id="btnResetCam4">รีเซ็ตมุมกล้อง 3 มิติ</button>
+            <button type="button" class="pl-mini-btn" id="btnResetCam4">รีเซ็ตมุมกล้อง 3 มิติ</button>
           </div>
         </div>
 
-        <div class="mc-sb-pane" data-sb-pane="discover" hidden>
-          <div class="gg-rpg-card mc-card">
-            <h3 class="mc-card-title">ภารกิจทดลองอัตโนมัติ (8 ภารกิจ)</h3>
+        <div class="pl-sb-pane" data-sb-pane="discover" hidden>
+          <div class="gg-rpg-card pl-card">
+            <h3 class="pl-card-title">ภารกิจทดลองอัตโนมัติ (8 ภารกิจ)</h3>
             <div id="mcMissionList"></div>
           </div>
-          <div class="gg-rpg-card mc-card">
-            <h3 class="mc-card-title">กรณีศึกษาด่วน (10 กรณี)</h3>
+          <div class="gg-rpg-card pl-card">
+            <h3 class="pl-card-title">กรณีศึกษาด่วน (10 กรณี)</h3>
             <div id="mcScenarioList"></div>
           </div>
         </div>
 
-        <div class="mc-sb-pane" data-sb-pane="layers" hidden>
-          <div class="gg-rpg-card mc-card">
-            <h3 class="mc-card-title">เวกเตอร์และป้ายกำกับ</h3>
-            <label class="mc-switch-row" for="chkShowVel">
+        <div class="pl-sb-pane" data-sb-pane="layers" hidden>
+          <div class="gg-rpg-card pl-card">
+            <h3 class="pl-card-title">เวกเตอร์และป้ายกำกับ</h3>
+            <label class="pl-switch-row" for="chkShowVel">
               <span>เวกเตอร์ความเร็ว v (เขียว)</span>
               <input type="checkbox" id="chkShowVel" checked>
             </label>
-            <label class="mc-switch-row" for="chkShowMom">
+            <label class="pl-switch-row" for="chkShowMom">
               <span>เวกเตอร์โมเมนตัม p (ฟ้า)</span>
               <input type="checkbox" id="chkShowMom" checked>
             </label>
-            <label class="mc-switch-row" for="chkShowForce">
+            <label class="pl-switch-row" for="chkShowForce">
               <span>เวกเตอร์แรงดล F (ส้มแดง)</span>
               <input type="checkbox" id="chkShowForce" checked>
             </label>
-            <label class="mc-switch-row" for="chkShowSecondary">
+            <label class="pl-switch-row" for="chkShowSecondary">
               <span>แสดงป้ายกำกับรอง</span>
               <input type="checkbox" id="chkShowSecondary" checked>
             </label>
-            <label class="mc-switch-row" for="chkShowFbd">
+            <label class="pl-switch-row" for="chkShowFbd">
               <span>แผนภาพแรงอิสระ (FBD)</span>
               <input type="checkbox" id="chkShowFbd">
             </label>
-            <label class="mc-switch-row" for="chkShowMechBar">
+            <label class="pl-switch-row" for="chkShowMechBar">
               <span>แสดงกล่องสรุปกลไก</span>
               <input type="checkbox" id="chkShowMechBar" checked>
             </label>
@@ -334,167 +335,176 @@
   </aside>
 
   <main class="gg-workspace-main">
-    <section id="panelStage" class="mc-stage-panel" aria-label="พื้นที่จำลองโมเมนตัมและการชน 3 มิติ">
-      <div class="mc-canvas-wrap">
-        <canvas id="mcCanvas" tabindex="0" aria-label="ภาพจำลอง 3 มิติ โมเมนตัมและการชน"></canvas>
+    <section id="panelStage" class="pl-stage-panel" aria-label="พื้นที่จำลองโมเมนตัมและการชน 3 มิติ">
+      <div class="pl-canvas-wrap">
+        <canvas id="mcCanvas" class="pl-canvas" tabindex="0" aria-label="ภาพจำลอง 3 มิติ โมเมนตัมและการชน"></canvas>
       </div>
 
-      <div class="mc-stage-top">
-        <div class="mc-toolbar-pill" id="mcSubViewBar" role="group" aria-label="มุมมองย่อย"></div>
-        <div class="mc-toolbar-pill mc-view-pill" role="group" aria-label="รูปแบบการแสดงภาพ">
-          <button type="button" class="mc-chip-btn is-active" id="mcView3dBtn" data-view-mode="3d" aria-pressed="true">3 มิติ</button>
-          <button type="button" class="mc-chip-btn" id="mcViewDiagramBtn" data-view-mode="diagram" aria-pressed="false">Diagram</button>
-          <button type="button" class="mc-chip-btn" id="mcViewCompareBtn" data-view-mode="compare" aria-pressed="false">เทียบคู่</button>
-          <span class="mc-sep" aria-hidden="true"></span>
-          <button type="button" class="mc-chip-btn" id="mcFbdBtn" aria-pressed="false" title="เปิดหรือปิดแผนภาพแรงอิสระ (FBD)">FBD</button>
-          <span class="mc-sep" aria-hidden="true"></span>
-          <button type="button" class="mc-chip-btn" id="mcDisplayBtn" aria-expanded="false" aria-controls="mcDisplayPopover">แสดงผล</button>
+      <div class="pl-stage-top">
+        <div class="pl-toolbar-pill pl-subview-bar" id="mcSubViewBar" role="group" aria-label="มุมมองย่อย"></div>
+        <div class="pl-toolbar-pill pl-view-pill" role="group" aria-label="รูปแบบการแสดงภาพ">
+          <button type="button" class="pl-chip-btn is-active" id="mcView3dBtn" data-view-mode="3d" aria-pressed="true">3 มิติ</button>
+          <button type="button" class="pl-chip-btn" id="mcViewDiagramBtn" data-view-mode="diagram" aria-pressed="false">Diagram</button>
+          <button type="button" class="pl-chip-btn" id="mcViewCompareBtn" data-view-mode="compare" aria-pressed="false">เทียบคู่</button>
+          <span class="pl-sep" aria-hidden="true"></span>
+          <button type="button" class="pl-chip-btn" id="mcFbdBtn" aria-pressed="false" title="เปิดหรือปิดแผนภาพแรงอิสระ (FBD)">FBD</button>
+          <span class="pl-sep" aria-hidden="true"></span>
+          <button type="button" class="pl-chip-btn" id="mcDisplayBtn" aria-expanded="false" aria-controls="mcDisplayPopover">แสดงผล</button>
         </div>
+        <a class="pl-embed-open-btn" id="mcEmbedOpenBtn" target="_blank" rel="noopener">เปิดเต็มจอ</a>
       </div>
 
-      <aside class="mc-mech-bar" id="mcMechanismBar" aria-live="polite">
-        <div class="mc-mech-head">
+      <aside class="pl-mech-bar" id="mcMechanismBar" aria-live="polite">
+        <div class="pl-mech-head">
           <strong id="mcMechTitle">แรงดล: กำแพงแข็ง</strong>
-          <button type="button" class="mc-mini-btn" id="mcMechCloseBtn" aria-label="ซ่อนสรุปกลไก">ซ่อน</button>
+          <button type="button" class="pl-mini-btn" id="mcMechCloseBtn" aria-label="ซ่อนสรุปกลไก">ซ่อน</button>
         </div>
-        <div id="mcMechFormula" class="mc-mech-formula"></div>
+        <div id="mcMechFormula" class="pl-mech-formula"></div>
         <div id="mcMechBody">ปรับเวลาปะทะ Δt เพื่อเปรียบเทียบแรงดลสูงสุด Fmax</div>
       </aside>
 
-      <aside class="mc-mission-hud" id="mcMissionHud" hidden aria-live="polite">
-        <div class="mc-mech-head">
-          <div><strong id="mcMissionHudTitle">ภารกิจ</strong><span class="mc-mission-badge" id="mcMissionHudBadge">0/2</span></div>
-          <button type="button" class="mc-mini-btn" id="mcMissionHudCloseBtn">ปิด</button>
+      <aside class="pl-mission-hud" id="mcMissionHud" hidden aria-live="polite">
+        <div class="pl-mech-head">
+          <div><strong id="mcMissionHudTitle">ภารกิจ</strong><span class="pl-mission-badge" id="mcMissionHudBadge">0/2</span></div>
+          <button type="button" class="pl-mini-btn" id="mcMissionHudCloseBtn">ปิด</button>
         </div>
-        <p class="mc-mission-goal" id="mcMissionHudGoal"></p>
-        <ul class="mc-mission-checks" id="mcMissionHudChecks"></ul>
-        <div class="mc-mission-hint" id="mcMissionHudHint" hidden></div>
-        <div class="mc-mission-actions">
-          <button type="button" class="mc-mini-btn" id="mcMissionHintBtn">คำใบ้</button>
-          <button type="button" class="mc-mini-btn is-accent" id="mcMissionSolveBtn">จัดค่าให้ตรงเงื่อนไข</button>
+        <p class="pl-mission-goal" id="mcMissionHudGoal"></p>
+        <ul class="pl-mission-checks" id="mcMissionHudChecks"></ul>
+        <div class="pl-mission-hint" id="mcMissionHudHint" hidden></div>
+        <div class="pl-mission-actions">
+          <button type="button" class="pl-mini-btn" id="mcMissionHintBtn">คำใบ้</button>
+          <button type="button" class="pl-mini-btn is-accent" id="mcMissionSolveBtn">จัดค่าให้ตรงเงื่อนไข</button>
         </div>
       </aside>
 
-      <div class="mc-first-tip" id="mcFirstTimeTip" hidden>
+      <div class="pl-first-tip" id="mcFirstTimeTip" hidden>
         <span>ลากหมุนมุมกล้อง 3 มิติ • กดปุ่มเล่นหรือปรับความเร็วภาพช้า 0.1×</span>
-        <button type="button" class="mc-tip-close" id="mcTipCloseBtn" aria-label="ปิดคำแนะนำ">&times;</button>
+        <button type="button" class="pl-tip-close" id="mcTipCloseBtn" aria-label="ปิดคำแนะนำ">&times;</button>
       </div>
 
-      <div class="mc-quick-wrap" id="mcQuickWrap" hidden>
-        <div class="mc-quick-bar" id="mcQuickBar" role="region" aria-label="ปรับตัวแปรด่วน"></div>
+      <div class="pl-quick-wrap" id="mcQuickWrap" hidden>
+        <div class="pl-quick-bar" id="mcQuickBar" role="region" aria-label="ปรับตัวแปรด่วน"></div>
       </div>
 
-      <aside class="mc-mini-chart" id="mcMiniChartCard" aria-label="กราฟสดคู่ภาพจำลอง">
-        <div class="mc-mini-chart-head">
-          <div class="mc-mini-tabs" role="tablist" aria-label="สลับมุมมองกราฟจิ๋ว">
-            <button type="button" class="mc-mini-tab is-active" id="mcMiniTabBars" data-mini-view="bars" role="tab" aria-selected="true">แท่งอนุรักษ์</button>
-            <button type="button" class="mc-mini-tab" id="mcMiniTabCurve" data-mini-view="curve" role="tab" aria-selected="false">กราฟเส้น</button>
+      <aside class="pl-mini-chart" id="mcMiniChartCard" aria-label="กราฟสดคู่ภาพจำลอง">
+        <div class="pl-mini-chart-head">
+          <div class="pl-mini-tabs" role="tablist" aria-label="สลับมุมมองกราฟจิ๋ว">
+            <button type="button" class="pl-mini-tab is-active" id="mcMiniTabBars" data-mini-view="bars" role="tab" aria-selected="true">แท่งอนุรักษ์</button>
+            <button type="button" class="pl-mini-tab" id="mcMiniTabCurve" data-mini-view="curve" role="tab" aria-selected="false">กราฟเส้น</button>
           </div>
-          <div class="mc-mini-actions">
-            <button type="button" class="mc-mini-icon-btn mc-split-btn" id="mcSplitBtn" aria-pressed="false" title="ขยายดูกราฟแบบจอคู่ 50:50" aria-label="ขยายกราฟ">ขยาย</button>
-            <button type="button" class="mc-mini-icon-btn" id="mcMiniCollapseBtn" title="พับหรือกางกราฟจิ๋ว" aria-label="พับกราฟ">พับ</button>
+          <div class="pl-mini-actions">
+            <button type="button" class="pl-mini-icon-btn pl-split-btn" id="mcSplitBtn" aria-pressed="false" title="ขยายดูกราฟแบบจอคู่ 50:50" aria-label="ขยายกราฟ">ขยาย</button>
+            <button type="button" class="pl-mini-icon-btn pl-mini-collapse-btn" id="mcMiniCollapseBtn" title="พับหรือกางกราฟจิ๋ว" aria-label="พับกราฟ">พับ</button>
           </div>
         </div>
-        <canvas id="mcMiniChartCanvas" class="mc-mini-chart-canvas"></canvas>
+        <canvas id="mcMiniChartCanvas" class="pl-mini-chart-canvas"></canvas>
       </aside>
 
-      <div class="mc-dock-wrap" id="mcControlDock">
-        <div class="mc-dock" role="toolbar" aria-label="ควบคุมเวลาการจำลอง">
-          <button type="button" class="mc-dock-btn is-primary" id="mcPlayBtn" aria-label="เล่นหรือหยุดแอนิเมชัน" title="เล่น / หยุด">
-            <svg class="mc-icon-play" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      <div class="pl-dock-wrap" id="mcControlDock">
+        <div class="pl-dock" role="toolbar" aria-label="ควบคุมเวลาการจำลอง">
+          <button type="button" class="pl-dock-btn is-primary" id="mcPlayBtn" aria-label="เล่นหรือหยุดแอนิเมชัน" title="เล่น / หยุด">
+            <svg class="pl-icon-play" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
               <path d="M8 5v14l11-7Z"></path>
             </svg>
-            <svg class="mc-icon-pause" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <svg class="pl-icon-pause" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
               <path d="M6 5h4v14H6ZM14 5h4v14h-4Z"></path>
             </svg>
           </button>
-          <button type="button" class="mc-dock-btn" id="mcSpeedBtn" title="เปลี่ยนความเร็วภาพช้า">1×</button>
-          <button type="button" class="mc-dock-btn" id="mcResetBtn">รีเซ็ต</button>
-          <button type="button" class="mc-dock-btn mc-quick-toggle" id="mcQuickToggleBtn" aria-expanded="false" title="เปิดหรือปิดแถบปรับค่าด่วน">ปรับค่า</button>
-          <span class="mc-dock-status" id="mcDockStatus">Δt 0.04 s • F 862 kN</span>
+          <button type="button" class="pl-dock-btn" id="mcSpeedBtn" title="เปลี่ยนความเร็วภาพช้า">1×</button>
+          <button type="button" class="pl-dock-btn" id="mcResetBtn">รีเซ็ต</button>
+          <button type="button" class="pl-dock-btn pl-quick-toggle" id="mcQuickToggleBtn" aria-expanded="false" title="เปิดหรือปิดแถบปรับค่าด่วน">ปรับค่า</button>
+          <span class="pl-dock-status" id="mcDockStatus">Δt 0.04 s • F 862 kN</span>
         </div>
       </div>
     </section>
 
-    <section id="panelCharts" class="mc-charts-panel" hidden aria-label="กราฟวิเคราะห์ข้อมูลสด">
-      <div class="mc-charts-header">
+    <section id="panelCharts" class="pl-charts-panel" hidden aria-label="กราฟวิเคราะห์ข้อมูลสด">
+      <div class="pl-charts-header">
         <h2>กราฟวิเคราะห์โมเมนตัมและการชน</h2>
         <p>ปรับตัวแปรในแผงควบคุมเพื่อเปรียบเทียบผลรวมโมเมนตัม พลังงานจลน์ พลังงานสูญเสีย กราฟ F-t มุมแยกตัว 2 มิติ และความสูงลูกตุ้มขีปนศาสตร์</p>
       </div>
-      <div class="mc-chart-grid">
-        <article class="mc-chart-card mc-chart-card-wide">
+      <div class="pl-chart-grid">
+        <article class="pl-chart-card pl-chart-card-wide">
           <h2>กราฟแท่งเปรียบเทียบกฎอนุรักษ์แบบสด (Σp • ΣEk • ΔEloss)</h2>
           <div class="chart-formula" data-latex="\sum E_{k,\mathrm{before}} = \sum E_k + E_p + \Delta E_{\mathrm{loss}}">ΣEk,ก่อนชน = ΣEk + Ep + ΔEloss</div>
           <p>เส้นประ 100% แทนค่าก่อนชน ช่วยเชื่อมโยงความต่างระหว่างระบบปิดกับระบบที่มีแรงภายนอก</p>
-          <canvas id="mcChartConservation" class="mc-chart-canvas"></canvas>
+          <canvas id="mcChartConservation" class="pl-chart-canvas"></canvas>
         </article>
-        <article class="mc-chart-card">
+        <article class="pl-chart-card">
           <h2>กราฟแรงดล F(t): กำแพงแข็ง vs โซนยุบตัว</h2>
           <div class="chart-formula" data-latex="F(t) = F_{\max}\sin^2\!\left(\frac{\pi t}{\Delta t}\right),\quad \int_0^{\Delta t} F(t)\,dt = |\Delta p|">F(t) = Fmax·sin²(πt/Δt), ∫F dt = |Δp|</div>
           <p>พื้นที่ใต้กราฟเท่ากัน (Δp คงที่) แต่ยอดแรงสูงสุดลดลงเมื่อยืดเวลา Δt</p>
-          <canvas id="mcChartImpulse" class="mc-chart-canvas"></canvas>
+          <canvas id="mcChartImpulse" class="pl-chart-canvas"></canvas>
         </article>
-        <article class="mc-chart-card">
+        <article class="pl-chart-card">
           <h2>พลังงานจลน์ที่สูญเสียกับสัมประสิทธิ์ e</h2>
           <div class="chart-formula" data-latex="\Delta E_{\mathrm{loss}} = \frac{1}{2}\mu (u_1 - u_2)^2 (1 - e^2)">ΔEloss = ½μ(u₁ − u₂)²(1 − e²)</div>
           <p>ชนยืดหยุ่น (e = 1) เสีย 0% • ชนติดกัน (e = 0) เสียสูงสุด</p>
-          <canvas id="mcChartRestitution" class="mc-chart-canvas"></canvas>
+          <canvas id="mcChartRestitution" class="pl-chart-canvas"></canvas>
         </article>
-        <article class="mc-chart-card">
+        <article class="pl-chart-card">
           <h2>มุมแยกตัวในการชน 2 มิติกับระยะเยื้องศูนย์</h2>
           <div class="chart-formula" data-latex="m_1 = m_2,\; e = 1,\; \vec{u}_2 = 0 \implies \vec{v}_1 \cdot \vec{v}_2 = 0">m₁ = m₂, e = 1, u₂ = 0 ⇒ v₁·v₂ = 0</div>
           <p>เมื่อ m₁ = m₂ และ e = 1 มุมแยกตัวจะคงที่ 90° เสมอ</p>
-          <canvas id="mcChartAngle2D" class="mc-chart-canvas"></canvas>
+          <canvas id="mcChartAngle2D" class="pl-chart-canvas"></canvas>
         </article>
-        <article class="mc-chart-card">
+        <article class="pl-chart-card">
           <h2>ความสูง h ของลูกตุ้มขีปนศาสตร์กับความเร็วกระสุน</h2>
           <div class="chart-formula" data-latex="V = \frac{m}{m+M}u,\quad h = \frac{V^2}{2g}">V = [m/(m+M)]u, h = V²/(2g)</div>
           <p>ความสัมพันธ์กำลังสองสำหรับวัดความเร็วกระสุนย้อนกลับ</p>
-          <canvas id="mcChartBallistic" class="mc-chart-canvas"></canvas>
+          <canvas id="mcChartBallistic" class="pl-chart-canvas"></canvas>
         </article>
       </div>
     </section>
   </main>
 
-  <div class="mc-popover" id="mcDisplayPopover" hidden>
-    <div class="mc-popover-head">
+  <div class="pl-popover" id="mcDisplayPopover" hidden>
+    <div class="pl-popover-head">
       <h3>ตั้งค่าการแสดงผล</h3>
-      <button type="button" class="mc-icon-close" id="mcDisplayCloseBtn" aria-label="ปิดหน้าต่างแสดงผล">&times;</button>
+      <button type="button" class="pl-icon-close" id="mcDisplayCloseBtn" aria-label="ปิดหน้าต่างแสดงผล">&times;</button>
     </div>
-    <label class="mc-switch-row" for="popShowVel">
+    <label class="pl-switch-row" for="popShowVel">
       <span>เวกเตอร์ความเร็ว v</span>
       <input type="checkbox" id="popShowVel" checked>
     </label>
-    <label class="mc-switch-row" for="popShowMom">
+    <label class="pl-switch-row" for="popShowMom">
       <span>เวกเตอร์โมเมนตัม p</span>
       <input type="checkbox" id="popShowMom" checked>
     </label>
-    <label class="mc-switch-row" for="popShowForce">
+    <label class="pl-switch-row" for="popShowForce">
       <span>เวกเตอร์แรงดล F</span>
       <input type="checkbox" id="popShowForce" checked>
     </label>
-    <label class="mc-switch-row" for="popShowSecondary">
+    <label class="pl-switch-row" for="popShowSecondary">
       <span>ป้ายกำกับรอง</span>
       <input type="checkbox" id="popShowSecondary" checked>
     </label>
-    <label class="mc-switch-row" for="popShowFbd">
+    <label class="pl-switch-row" for="popShowFbd">
       <span>แผนภาพแรงอิสระ (FBD)</span>
       <input type="checkbox" id="popShowFbd">
     </label>
-    <label class="mc-switch-row" for="popShowMechBar">
+    <label class="pl-switch-row" for="popShowMechBar">
       <span>กล่องสรุปกลไก</span>
       <input type="checkbox" id="popShowMechBar" checked>
     </label>
-    <div class="mc-pop-actions">
-      <button type="button" class="mc-mini-btn" id="mcMechToggleBtn" aria-pressed="true">ซ่อน/แสดงสรุปกลไก</button>
-      <button type="button" class="mc-mini-btn is-accent" id="btnExportDiagramPng" hidden>ส่งออก Diagram PNG</button>
+    <div class="pl-switch-row">
+      <span>ความเร่งโน้มถ่วง <span data-latex="g">g</span> (m/s²)</span>
+      <div class="pl-g-seg" role="group" aria-label="เลือกค่าความเร่งโน้มถ่วง">
+        <button type="button" data-gravity-opt="9.8" aria-pressed="true">9.8</button>
+        <button type="button" data-gravity-opt="10" aria-pressed="false">10</button>
+      </div>
+    </div>
+    <div class="pl-pop-actions">
+      <button type="button" class="pl-mini-btn" id="mcMechToggleBtn" aria-pressed="true">ซ่อน/แสดงสรุปกลไก</button>
+      <button type="button" class="pl-mini-btn is-accent" id="btnExportDiagramPng" hidden>ส่งออก Diagram PNG</button>
+      <button type="button" class="pl-mini-btn" id="btnCopyQuizLink" title="คลิกคัดลอกลิงก์ฝัง (Shift+คลิก คัดลอกโค้ดข้อสอบ)">คัดลอกลิงก์ฝังข้อสอบ</button>
     </div>
   </div>
 
-  <dialog id="guideDialog" class="mc-guide-dialog" aria-labelledby="guideTitle">
-    <div class="mc-guide-head">
+  <dialog id="guideDialog" class="pl-guide-dialog" aria-labelledby="guideTitle">
+    <div class="pl-guide-head">
       <h2 id="guideTitle">คู่มือสรุป: โมเมนตัมและการชน</h2>
-      <button type="button" class="mc-icon-close" id="closeGuideBtn" aria-label="ปิดคู่มือ">&times;</button>
+      <button type="button" class="pl-icon-close" id="closeGuideBtn" aria-label="ปิดคู่มือ">&times;</button>
     </div>
     <p><strong>1. แรงดลและการดล:</strong> <span data-latex="\Delta p = m(v - u) = \int_0^{\Delta t} F(t)\,dt">Δp = m(v − u) = ∫F dt</span> เมื่อเพิ่มระยะเวลายุบตัว <span data-latex="\Delta t">Δt</span> ยอดแรงดล <span data-latex="F_{\max} = 2F_{\mathrm{avg}}">Fmax = 2Favg</span> จะลดลงผกผัน ช่วยลดความเสี่ยงบาดเจ็บ</p>
     <p><strong>2. การชน 1 มิติ &amp; ระเบิดแยกส่วน:</strong> ในระบบปิด <span data-latex="\sum \vec{p}_i = \sum \vec{p}_f">Σpi = Σpf</span> คงที่เสมอ ส่วน <span data-latex="E_k">Ek</span> คงที่เฉพาะชนยืดหยุ่น (<span data-latex="e = 1">e = 1</span>) • ดีดตัวแยกส่วน <span data-latex="m_1 v_1 + m_2 v_2 = 0">m₁v₁ + m₂v₂ = 0</span></p>
@@ -505,9 +515,10 @@
 
   <script type="module">
     import { initAuroraSidebar, toggleColorMode } from './share/aurora-sidebar.js?v=10';
-    import { initMomentumCollisionsApp } from './js/app.js?v=11';
+    import { initMomentumCollisionsApp } from './js/app.js?v=14';
     initMomentumCollisionsApp({ initAuroraSidebar, toggleColorMode });
   </script>
+  <button type="button" class="pl-touch-orbit-pill" id="mcTouchOrbitBtn" aria-pressed="false">แตะเพื่อหมุน 3 มิติ</button>
 </body>
 
 </html>

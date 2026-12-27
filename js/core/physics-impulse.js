@@ -38,12 +38,15 @@ export function clampNum(v, lo, hi) {
   return Math.max(lo, Math.min(hi, n));
 }
 
+import { G_DEFAULT, normalizeGravity } from '../../share/realworld/physics-solvers.js?v=10';
+
 export function computeImpulseSummary({
   massKg = 1000,
   uMs = 15,
   restitution = 0.15,
   deltaTSec = 0.04,
-  dangerThresholdN = DEFAULT_DANGER_THRESHOLD_N
+  dangerThresholdN = DEFAULT_DANGER_THRESHOLD_N,
+  g = G_DEFAULT
 } = {}) {
   const m = clampNum(massKg, 50, 5000);
   const u = clampNum(uMs, 1, 50);
@@ -60,13 +63,15 @@ export function computeImpulseSummary({
   const ekBefore = 0.5 * m * u * u;
   const ekAfter = 0.5 * m * vMs * vMs;
   const ekLoss = Math.max(0, ekBefore - ekAfter);
-  const gForcePeak = fMaxMag / (m * 9.81);
+  const effG = normalizeGravity(g, G_DEFAULT);
+  const gForcePeak = fMaxMag / (m * effG);
   const isDangerous = fMaxMag > threshold;
 
   return {
     massKg: m,
     uMs: u,
     restitution: e,
+    g: effG,
     vMs,
     deltaTSec: dt,
     deltaP,

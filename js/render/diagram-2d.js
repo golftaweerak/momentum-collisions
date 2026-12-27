@@ -25,12 +25,12 @@ import {
   drawTikzRightAngle,
   drawTikzPlaneSymbol
 } from '../../share/realworld/tikz-diagram-core.js?v=10';
-import { makeCanvasMathOpts } from '../core/math-render.js?v=11';
-import { WALL_PRESETS, evaluateImpulseTimeline } from '../core/physics-impulse.js?v=11';
-import { evaluateAirTrackAt, evaluateExplosionAt } from '../core/physics-collision1d.js?v=11';
-import { evaluateCollision2DAt, evaluateNewtonsCradleAt } from '../core/physics-collision2d.js?v=11';
-import { evaluateBallisticAt } from '../core/physics-ballistic.js?v=11';
-import { drawImpulseForceGraph } from './mode1-impulse.js?v=11';
+import { makeCanvasMathOpts } from '../core/math-render.js?v=14';
+import { WALL_PRESETS, evaluateImpulseTimeline } from '../core/physics-impulse.js?v=14';
+import { evaluateAirTrackAt, evaluateExplosionAt } from '../core/physics-collision1d.js?v=14';
+import { evaluateCollision2DAt, evaluateNewtonsCradleAt } from '../core/physics-collision2d.js?v=14';
+import { evaluateBallisticAt } from '../core/physics-ballistic.js?v=14';
+import { drawImpulseForceGraph } from './mode1-impulse.js?v=14';
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
@@ -40,6 +40,7 @@ export function getLastDiagramAimHandle() {
 }
 
 function pushLabel(queue, text, sx, sy, { tp, lPal, color, align = 'center', fontSize = 11.5, weight = '600', tier = 'primary', priority = 1 } = {}) {
+  const noHalo = Boolean(tp.printWhite || !tp.halo);
   queue.push({
     text,
     sx,
@@ -48,8 +49,9 @@ function pushLabel(queue, text, sx, sy, { tp, lPal, color, align = 'center', fon
     opts: makeCanvasMathOpts({
       isDark: tp.isDark,
       color: color || (tier === 'secondary' ? tp.muted : tp.ink),
-      haloColor: tp.halo,
-      haloWidth: 3.4,
+      haloColor: noHalo ? null : tp.halo,
+      haloWidth: noHalo ? 0 : 3.4,
+      noHalo,
       align,
       fontSize,
       weight,
@@ -91,7 +93,8 @@ function drawDiagramMode1(ctx, rect, state, tp, lPal, { compact = false, hideBot
     restitution: state.restitution ?? preset.restitution,
     deltaTSec: state.deltaTSec ?? preset.deltaTSec,
     maxDeformM: preset.maxDeformM,
-    dangerThresholdN: preset.dangerThresholdN
+    dangerThresholdN: preset.dangerThresholdN,
+    g: state.g
   };
   const sim = evaluateImpulseTimeline(state.impulseProgress ?? 0, params);
   const sum = sim.summary;
@@ -578,7 +581,7 @@ function drawDiagramMode3A(ctx, rect, state, tp, lPal, { compact = false, hideHe
 
 function drawDiagramMode3B(ctx, rect, state, tp, lPal, { compact = false, hideHeader = false } = {}) {
   const sim = evaluateNewtonsCradleAt(state.simTime3B ?? 0, {
-    totalBalls: 5, liftCount: state.cradleLift ?? 2, releaseAngleDeg: 32, ropeLengthM: 1.0, ballMassKg: 0.25, mode: state.cradleMode || 'real'
+    totalBalls: 5, liftCount: state.cradleLift ?? 2, releaseAngleDeg: 32, ropeLengthM: 1.0, ballMassKg: 0.25, mode: state.cradleMode || 'real', g: state.g
   });
   const sol = sim.solution;
   const layers = state.layers || {};
@@ -631,7 +634,7 @@ function drawDiagramMode3B(ctx, rect, state, tp, lPal, { compact = false, hideHe
   if (state.showFBD) {
     const idx = sim.activeSide === 'right' ? 4 : 0;
     const b = balls[idx];
-    const mg = sol.ballMassKg * 9.81;
+    const mg = sol.ballMassKg * sol.g;
     const T = mg * Math.cos(b.ang) + (sol.ballMassKg * b.vel * b.vel) / sol.ropeLengthM;
     const maxLen = Math.max(24, ropePx - 12);
     const nScale = Math.min(44 / Math.max(0.1, mg), maxLen / Math.max(0.1, Math.max(T, mg)));
@@ -660,7 +663,8 @@ function drawDiagramMode4(ctx, rect, state, tp, lPal, { compact = false, hideHea
     bulletMassKg: (state.bulletMassG ?? 20) / 1000,
     blockMassKg: state.blockMassKg ?? 1.98,
     bulletSpeedMs: state.bulletSpeedMs ?? 300,
-    ropeLengthM: state.pendulumLenM ?? 1.5
+    ropeLengthM: state.pendulumLenM ?? 1.5,
+    g: state.g
   });
   const sol = sim.solution;
   const layers = state.layers || {};
@@ -803,27 +807,31 @@ function drawDiagramMode4(ctx, rect, state, tp, lPal, { compact = false, hideHea
   flushQueue(ctx, q, rect, tp, lPal, compact);
 }
 
-export function renderModeDiagram2D(ctx, rect, state, { isDark = true, transparentBg = false, compact = false, hideBottomPanel = false, hideHeader = false, setScrubber = null } = {}) {
+export function renderModeDiagram2D(ctx, rect, state, { isDark = true, transparentBg = false, printWhite = false, compact = false, hideBottomPanel = false, hideHeader = false, setScrubber = null } = {}) {
   lastDiagramAimHandle = null;
-  const tp = getTikzPalette(isDark, { transparentBg });
-  const lPal = getCleanLabelColors(isDark);
+  const tp = getTikzPalette(isDark, { transparentBg, printWhite });
+  const lPal = getCleanLabelColors(tp.isDark);
+  const effHideHeader = printWhite ? true : hideHeader;
 
   ctx.save();
   ctx.beginPath();
   ctx.rect(rect.x, rect.y, rect.w, rect.h);
   ctx.clip();
 
-  if (!transparentBg) {
+  if (printWhite) {
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(rect.x, rect.y, rect.w, rect.h);
+  } else if (!transparentBg) {
     ctx.fillStyle = tp.bg;
     ctx.fillRect(rect.x, rect.y, rect.w, rect.h);
   }
 
   const mode = state.activeMode || 'mode1';
-  if (mode === 'mode1') drawDiagramMode1(ctx, rect, state, tp, lPal, { compact, hideBottomPanel, hideHeader, setScrubber });
-  else if (mode === 'mode2') drawDiagramMode2(ctx, rect, state, tp, lPal, { compact, hideHeader });
-  else if (mode === 'mode3' && state.mode3SubView === '3B') drawDiagramMode3B(ctx, rect, state, tp, lPal, { compact, hideHeader });
-  else if (mode === 'mode3') drawDiagramMode3A(ctx, rect, state, tp, lPal, { compact, hideHeader });
-  else drawDiagramMode4(ctx, rect, state, tp, lPal, { compact, hideHeader });
+  if (mode === 'mode1') drawDiagramMode1(ctx, rect, state, tp, lPal, { compact, hideBottomPanel, hideHeader: effHideHeader, setScrubber });
+  else if (mode === 'mode2') drawDiagramMode2(ctx, rect, state, tp, lPal, { compact, hideHeader: effHideHeader });
+  else if (mode === 'mode3' && state.mode3SubView === '3B') drawDiagramMode3B(ctx, rect, state, tp, lPal, { compact, hideHeader: effHideHeader });
+  else if (mode === 'mode3') drawDiagramMode3A(ctx, rect, state, tp, lPal, { compact, hideHeader: effHideHeader });
+  else drawDiagramMode4(ctx, rect, state, tp, lPal, { compact, hideHeader: effHideHeader });
 
   ctx.restore();
 }

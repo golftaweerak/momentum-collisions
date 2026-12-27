@@ -15,18 +15,20 @@ function clampNum(v, lo, hi) {
   return Math.max(lo, Math.min(hi, n));
 }
 
+import { G_DEFAULT, normalizeGravity } from '../../share/realworld/physics-solvers.js?v=10';
+
 export function solveBallisticPendulum({
   bulletMassKg = 0.02,
   blockMassKg = 1.98,
   bulletSpeedMs = 300,
   ropeLengthM = 1.5,
-  g = 9.81
+  g = G_DEFAULT
 } = {}) {
   const m = clampNum(bulletMassKg, 0.005, 0.2);
   const M = clampNum(blockMassKg, 0.5, 10.0);
   const u = clampNum(bulletSpeedMs, 50, 700);
   const L = clampNum(ropeLengthM, 0.6, 3.0);
-  const G = clampNum(g, 1.0, 25.0);
+  const G = normalizeGravity(g, G_DEFAULT);
 
   const totalM = m + M;
   const pInitial = m * u;

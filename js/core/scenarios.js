@@ -71,6 +71,51 @@ export const QUICK_SCENARIOS = [
   }
 ];
 
+export const MC_BRIDGE_SCHEMA = {
+  defaultSub: '1A',
+  subMap: {
+    '1A': { mode: 'mode1', subKey: 'mode1SubView' },
+    '1B': { mode: 'mode1', subKey: 'mode1SubView' },
+    '2A': { mode: 'mode2', subKey: 'mode2SubView' },
+    '2B': { mode: 'mode2', subKey: 'mode2SubView' },
+    '3A': { mode: 'mode3', subKey: 'mode3SubView' },
+    '3B': { mode: 'mode3', subKey: 'mode3SubView' },
+    '4A': { mode: 'mode4', subKey: 'mode4SubView' },
+    '4B': { mode: 'mode4', subKey: 'mode4SubView' }
+  },
+  fields: [
+    { key: 'wall', stateKey: 'wallType', type: 'enum', allowed: ['concrete', 'crumple'], subs: ['1A', '1B'] },
+    { key: 'm', stateKey: 'massKg', type: 'number', min: 50, max: 5000, subs: ['1A', '1B'] },
+    { key: 'u', stateKey: 'uMs', type: 'number', min: 1, max: 50, subs: ['1A', '1B'] },
+    { key: 'e', stateKey: 'restitution', type: 'number', min: 0, max: 1, subs: ['1A', '1B'] },
+    { key: 'dt', stateKey: 'deltaTSec', type: 'number', min: 0.01, max: 1.0, subs: ['1A', '1B'] },
+    { key: 'p', stateKey: 'impulseProgress', type: 'number', min: 0, max: 1, subs: ['1A', '1B'] },
+    { key: 'm1', stateKey: 'm1', type: 'number', min: 0.5, max: 20, subs: ['2A'] },
+    { key: 'm2', stateKey: 'm2', type: 'number', min: 0.5, max: 20, subs: ['2A'] },
+    { key: 'u1', stateKey: 'u1', type: 'number', min: -10, max: 10, subs: ['2A'] },
+    { key: 'u2', stateKey: 'u2', type: 'number', min: -10, max: 10, subs: ['2A'] },
+    { key: 'e', stateKey: 'restitution1d', type: 'number', min: 0, max: 1, subs: ['2A'] },
+    { key: 't', stateKey: 'simTime2', type: 'number', min: 0, max: 20, subs: ['2A', '2B'] },
+    { key: 'm1', stateKey: 'expM1', type: 'number', min: 0.5, max: 20, subs: ['2B'] },
+    { key: 'm2', stateKey: 'expM2', type: 'number', min: 0.5, max: 20, subs: ['2B'] },
+    { key: 'E', stateKey: 'springEnergyJ', type: 'number', min: 2, max: 100, subs: ['2B'] },
+    { key: 'm1', stateKey: 'm1_2d', type: 'number', min: 0.5, max: 20, subs: ['3A'] },
+    { key: 'm2', stateKey: 'm2_2d', type: 'number', min: 0.5, max: 20, subs: ['3A'] },
+    { key: 'u1', stateKey: 'u1_2d', type: 'number', min: 0.5, max: 12, subs: ['3A'] },
+    { key: 'b', stateKey: 'bRatio', type: 'number', min: -0.95, max: 0.95, subs: ['3A'] },
+    { key: 'e', stateKey: 'restitution2d', type: 'number', min: 0, max: 1, subs: ['3A'] },
+    { key: 't', stateKey: 'simTime3A', type: 'number', min: 0, max: 20, subs: ['3A'] },
+    { key: 'lift', stateKey: 'cradleLift', type: 'number', min: 1, max: 4, subs: ['3B'] },
+    { key: 'cmode', stateKey: 'cradleMode', type: 'enum', allowed: ['real', 'hypothetical-wrong'], subs: ['3B'] },
+    { key: 't', stateKey: 'simTime3B', type: 'number', min: 0, max: 20, subs: ['3B'] },
+    { key: 'mb', stateKey: 'bulletMassG', type: 'number', min: 5, max: 200, subs: ['4A', '4B'] },
+    { key: 'M', stateKey: 'blockMassKg', type: 'number', min: 0.5, max: 10, subs: ['4A', '4B'] },
+    { key: 'ub', stateKey: 'bulletSpeedMs', type: 'number', min: 50, max: 700, subs: ['4A', '4B'] },
+    { key: 'L', stateKey: 'pendulumLenM', type: 'number', min: 0.6, max: 3.0, subs: ['4A', '4B'] },
+    { key: 't', stateKey: 'simTime4', type: 'number', min: 0, max: 20, subs: ['4A', '4B'] }
+  ]
+};
+
 export function getActiveParamSubview(state) {
   if (!state) return '1A';
   if (state.activeMode === 'mode1') return state.mode1SubView || '1A';
@@ -89,7 +134,8 @@ export function computeDynamicMechanismSummary(state) {
       massKg: state.massKg ?? 1000,
       uMs: state.uMs ?? 15,
       restitution: state.restitution ?? preset.restitution,
-      deltaTSec: state.deltaTSec ?? preset.deltaTSec
+      deltaTSec: state.deltaTSec ?? preset.deltaTSec,
+      g: state.g
     });
     const fMaxKn = (sum.fMaxMag / 1000).toFixed(1);
     const fAvgKn = (sum.fAvgMag / 1000).toFixed(1);
@@ -99,7 +145,7 @@ export function computeDynamicMechanismSummary(state) {
       titleTh: sv === '1A' ? `แรงดล: ${preset.shortTh}` : 'กราฟ F–t และพื้นที่ใต้กราฟ',
       formulaTex: '\\Delta p = \\int_0^{\\Delta t} F(t)\\,dt = F_{\\mathrm{avg}}\\,\\Delta t,\\quad F_{\\max} = 2F_{\\mathrm{avg}}',
       bodyTex: `การดล $\\Delta p = ${jKnS}$ kN·s • $F_{\\mathrm{avg}} = ${fAvgKn}$ kN • ยอด $F_{\\max} = ${fMaxKn}$ kN (${safety})`,
-      bodyTh: `การดล Δp = ${jKnS} kN·s • F_avg = ${fAvgKn} kN • ยอด F_max = ${fMaxKn} kN (${safety})`
+      bodyTh: `การดล Δp = ${jKnS} kN·s • Favg = ${fAvgKn} kN • ยอด Fmax = ${fMaxKn} kN (${safety})`
     };
   }
 
@@ -153,7 +199,8 @@ export function computeDynamicMechanismSummary(state) {
   if (sv === '3B') {
     const sol = solveNewtonsCradle({
       liftCount: state.cradleLift ?? 2,
-      mode: state.cradleMode ?? 'real'
+      mode: state.cradleMode ?? 'real',
+      g: state.g
     });
     const note = sol.violatesEnergy
       ? (sol.ekRatioPct > 100
@@ -177,7 +224,8 @@ export function computeDynamicMechanismSummary(state) {
     bulletMassKg: (state.bulletMassG ?? 20) / 1000,
     blockMassKg: state.blockMassKg ?? 1.98,
     bulletSpeedMs: state.bulletSpeedMs ?? 300,
-    ropeLengthM: state.pendulumLenM ?? 1.5
+    ropeLengthM: state.pendulumLenM ?? 1.5,
+    g: state.g
   });
   const warn = sol.exceedsHorizontal ? ' (เกิน 90° เชือกหย่อน)' : '';
   return {

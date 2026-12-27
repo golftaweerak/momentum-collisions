@@ -28,7 +28,7 @@ import {
   solveBallisticPendulum,
   evaluateBallisticAt
 } from '../js/core/physics-ballistic.js';
-import { QUICK_SCENARIOS, computeDynamicMechanismSummary } from '../js/core/scenarios.js';
+import { QUICK_SCENARIOS, computeDynamicMechanismSummary, MC_BRIDGE_SCHEMA } from '../js/core/scenarios.js';
 import { LAB_MISSIONS, evaluateMission } from '../js/core/missions.js';
 import { tokenizeCanvasMath, renderOfflineTexToHtml, renderOfflineMixedHtml } from '../js/core/math-render.js';
 import { renderMode1Impulse } from '../js/render/mode1-impulse.js';
@@ -188,7 +188,7 @@ test('Mode 4: Ballistic pendulum 2-stage conservation & speed reconstruction', (
   assert.ok(Math.abs((midSwing.ekNow + midSwing.epNow) - sol.ekAfterEmbed) < 1e-4);
 
   // Smooth harmonic swing MUST reach negative angle on second half of period (no invisible wall bounce!)
-  const omega = Math.sqrt(9.81 / 1.5);
+  const omega = Math.sqrt(sol.g / 1.5);
   const tNeg = 0.72 + (1.5 * Math.PI) / omega;
   const negSwing = evaluateBallisticAt(tNeg, { bulletMassKg: 0.02, blockMassKg: 1.98, bulletSpeedMs: 300, ropeLengthM: 1.5 });
   assert.ok(negSwing.angleRad < -0.1, `Expected negative pendulum angle, got ${negSwing.angleRad}`);
@@ -252,8 +252,11 @@ test('Hygiene: Zero Emoji, Night-Vision Policy, PMREMGenerator, matchMedia Split
   assert.match(html, /id="nightVisionBtn"[^>]*hidden[^>]*data-disable-night-vision="true"/);
   assert.match(html, /data-sim-category="physics"/);
 
-  const css = fs.readFileSync(path.join(ROOT, 'styles/main.css'), 'utf8');
-  assert.match(css, /#mcCanvas[\s\S]*?touch-action:\s*none;/);
+  const shellCssPath = fs.existsSync(path.join(ROOT, 'share', 'physics-lab-shell.css'))
+    ? path.join(ROOT, 'share', 'physics-lab-shell.css')
+    : path.resolve(ROOT, '..', '..', 'share', 'physics-lab-shell.css');
+  const css = fs.readFileSync(shellCssPath, 'utf8');
+  assert.match(css, /\.pl-canvas[\s\S]*?touch-action:\s*none;/);
 
   const pbr = fs.readFileSync(path.join(ROOT, 'js/render/pbr-lab-engine.js'), 'utf8');
   assert.match(pbr, /physics-lab-core\.js/);
@@ -280,16 +283,23 @@ test('Hygiene: Zero Emoji, Night-Vision Policy, PMREMGenerator, matchMedia Split
   assert.match(app, /simTime4:\s*0,/);
 
   const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
-  assert.match(sw, /CACHE_NAME\s*=\s*'momentum-collisions-v12'/);
-  assert.match(sw, /physics-lab-core\.js/);
-  assert.match(sw, /tikz-diagram-core\.js/);
+  const swCorePath = fs.existsSync(path.join(ROOT, 'share', 'sw-core.js'))
+    ? path.join(ROOT, 'share', 'sw-core.js')
+    : path.resolve(ROOT, '..', '..', 'share', 'sw-core.js');
+  const swCore = fs.readFileSync(swCorePath, 'utf8');
+  assert.match(sw, /CACHE_NAME\s*=\s*'momentum-collisions-v14'/);
+  assert.match(sw, /sw-core\.js/);
+  assert.match(swCore, /physics-lab-core\.js/);
+  assert.match(swCore, /tikz-diagram-core\.js/);
   assert.match(sw, /diagram-2d\.js/);
   assert.match(sw, /math-render\.js/);
   assert.match(sw, /mini-chart\.js/);
-  assert.match(sw, /ignoreSearch:\s*true/);
+  assert.match(swCore, /ignoreSearch:\s*true/);
   assert.match(sw, /pbr-lab-engine\.js/);
-  assert.match(sw, /three\.module\.min\.js/);
-  assert.match(sw, /diorama-core\.js/);
+  assert.match(swCore, /three\.module\.min\.js/);
+  assert.match(swCore, /diorama-core\.js/);
+  assert.match(swCore, /physics-solvers\.js/);
+  assert.match(swCore, /sim-bridge\.js/);
 });
 
 test('Offline-First Math: zero external CDN links, stacked fractions, radicals & Canvas tokens', () => {
@@ -313,8 +323,8 @@ test('Offline-First Math: zero external CDN links, stacked fractions, radicals &
   assert.ok(latexCount >= 20, `Expected >= 20 [data-latex] spans, got ${latexCount}`);
 
   const fracHtml = renderOfflineTexToHtml('u = \\frac{m+M}{m}\\sqrt{2gh}');
-  assert.match(fracHtml, /class="mc-frac"/);
-  assert.match(fracHtml, /class="mc-sqrt"/);
+  assert.match(fracHtml, /class="gg-frac"/);
+  assert.match(fracHtml, /class="gg-sqrt"/);
   assert.match(fracHtml, /<var>u<\/var>/);
   assert.equal(/\\frac|\\sqrt/.test(fracHtml), false);
 
@@ -359,7 +369,7 @@ test('v8 Realism: elasto-plastic crumple dx/dτ===v, exact embed conservation, s
 
   const highSol = solveBallisticPendulum({ bulletMassKg: 0.08, blockMassKg: 0.5, bulletSpeedMs: 550, ropeLengthM: 0.8 });
   assert.equal(highSol.exceedsHorizontal, true);
-  const peakHigh = evaluateBallisticAt(highSol.ropeLengthM > 0 ? (0.28 + 0.17 + (Math.PI * 0.5) / Math.sqrt(9.81 / 0.8)) : 1, {
+  const peakHigh = evaluateBallisticAt(highSol.ropeLengthM > 0 ? (0.28 + 0.17 + (Math.PI * 0.5) / Math.sqrt(highSol.g / 0.8)) : 1, {
     bulletMassKg: 0.08, blockMassKg: 0.5, bulletSpeedMs: 550, ropeLengthM: 0.8
   });
   assert.ok(Math.abs(peakHigh.vBlock) < 0.05, `Expected smooth turnaround v≈0, got ${peakHigh.vBlock}`);
@@ -539,4 +549,87 @@ test('v11 Polish: violet N/T distinct from cyan p & Mode 1 Diagram uses TikZ coi
   assert.equal(lightPal.n, '#7c3aed');
   assert.notEqual(darkPal.n, darkPal.p);
   assert.notEqual(lightPal.n, lightPal.p);
+});
+
+test('v13 Shared Engine: printWhite PNG export, g=9.8/10 missions, sim-bridge & zero raw underscores', async () => {
+  const fills = [];
+  const pCtx = new Proxy(
+    {
+      counts: { roundRect: 0, strokeText: 0 },
+      fillStyle: '',
+      fillRect(x, y, w, h) { fills.push({ style: this.fillStyle, x, y, w, h }); },
+      roundRect() { this.counts.roundRect += 1; },
+      strokeText() { this.counts.strokeText += 1; },
+      measureText(txt) { return { width: String(txt || '').length * 6.5 }; }
+    },
+    { get(t, p) { return p in t ? t[p] : () => {}; }, set(t, p, v) { t[p] = v; return true; } }
+  );
+  renderModeDiagram2D(pCtx, { x: 0, y: 0, w: 800, h: 450 }, {
+    activeMode: 'mode4', mode4SubView: '4A', bulletMassG: 20, blockMassKg: 1.98, bulletSpeedMs: 300, pendulumLenM: 1.5, simTime4: 0.9, showFBD: true, g: 10
+  }, { isDark: false, printWhite: true, hideHeader: true });
+  assert.equal(pCtx.counts.roundRect, 0);
+  assert.equal(pCtx.counts.strokeText, 0, 'printWhite must NOT emit halo strokeText');
+  assert.ok(fills.some((f) => f.style === '#ffffff' && f.w === 800 && f.h === 450), 'printWhite must fill solid #ffffff');
+
+  for (const gVal of [9.8, 10]) {
+    for (const m of LAB_MISSIONS) {
+      const ev = evaluateMission(m.id, { ...m.solvePatch, g: gVal });
+      assert.ok(ev && ev.completed, `Mission ${m.id} failed at g=${gVal}`);
+    }
+  }
+
+  const shareDir = fs.existsSync(path.join(ROOT, 'share', 'sim-bridge.js'))
+    ? path.join(ROOT, 'share')
+    : path.resolve(ROOT, '..', '..', 'share');
+  const { pathToFileURL } = await import('node:url');
+  const bridge = await import(pathToFileURL(path.join(shareDir, 'sim-bridge.js')).href);
+  const p = bridge.parseSimBridgeParams('?embed=1&sub=4B&fbd=1&mb=30&M=2');
+  assert.equal(p.isEmbed, true);
+  assert.equal(p.patch.activeMode, 'mode4');
+  assert.equal(p.patch.viewMode, 'diagram');
+  assert.equal(p.patch.g, 10);
+
+  const miniSrc = fs.readFileSync(path.join(ROOT, 'js', 'render', 'mini-chart.js'), 'utf8');
+  assert.equal(/epLabel:\s*'E_sp'/.test(miniSrc), false, 'mini-chart.js must not have raw underscore E_sp');
+});
+
+test('Fix-All Regressions: 8/8 subview quiz link round-trip & zero mc-quick-hint', async () => {
+  const shareDir = fs.existsSync(path.join(ROOT, 'share', 'sim-bridge.js'))
+    ? path.join(ROOT, 'share')
+    : path.resolve(ROOT, '..', '..', 'share');
+  const { pathToFileURL } = await import('node:url');
+  const bridge = await import(pathToFileURL(path.join(shareDir, 'sim-bridge.js')).href);
+
+  const cases = [
+    { sub: '1A', patch: { wallType: 'crumple', massKg: 1200, uMs: 20, restitution: 0.35, deltaTSec: 0.25 }, check: { wallType: 'crumple', massKg: 1200, uMs: 20, restitution: 0.35, deltaTSec: 0.25 } },
+    { sub: '1B', patch: { wallType: 'concrete', massKg: 900, uMs: 18, restitution: 0.1, deltaTSec: 0.05 }, check: { wallType: 'concrete', massKg: 900, uMs: 18, restitution: 0.1, deltaTSec: 0.05 } },
+    { sub: '2A', patch: { m1: 3.5, m2: 1.5, u1: 6.0, u2: -2.0, restitution1d: 0.6 }, check: { m1: 3.5, m2: 1.5, u1: 6.0, u2: -2.0, restitution1d: 0.6 } },
+    { sub: '2B', patch: { expM1: 2.5, expM2: 7.5, springEnergyJ: 40 }, check: { expM1: 2.5, expM2: 7.5, springEnergyJ: 40 } },
+    { sub: '3A', patch: { m1_2d: 1.5, m2_2d: 2.0, u1_2d: 5.5, bRatio: 0.45, restitution2d: 0.85 }, check: { m1_2d: 1.5, m2_2d: 2.0, u1_2d: 5.5, bRatio: 0.45, restitution2d: 0.85 } },
+    { sub: '3B', patch: { cradleLift: 3, cradleMode: 'hypothetical-wrong' }, check: { cradleLift: 3, cradleMode: 'hypothetical-wrong' } },
+    { sub: '4A', patch: { bulletMassG: 35, blockMassKg: 2.5, bulletSpeedMs: 420, pendulumLenM: 1.8 }, check: { bulletMassG: 35, blockMassKg: 2.5, bulletSpeedMs: 420, pendulumLenM: 1.8 } },
+    { sub: '4B', patch: { bulletMassG: 15, blockMassKg: 1.25, bulletSpeedMs: 280, pendulumLenM: 1.2 }, check: { bulletMassG: 15, blockMassKg: 1.25, bulletSpeedMs: 280, pendulumLenM: 1.2 } }
+  ];
+  for (const c of cases) {
+    const modeParams = bridge.serializeModeParams(c.patch, c.sub, MC_BRIDGE_SCHEMA);
+    const url = bridge.buildQuizEmbedUrl({
+      standaloneUrl: 'https://golftaweerak.github.io/momentum-collisions/',
+      sub: c.sub,
+      view: 'compare',
+      fbd: true,
+      g: 10,
+      modeParams,
+      includeEmbed: true
+    });
+    const parsed = bridge.parseSimBridgeParams(new URL(url).search, MC_BRIDGE_SCHEMA);
+    assert.equal(parsed.patch.g, 10, `g mismatch for ${c.sub}`);
+    assert.equal(parsed.patch.showFBD, true, `fbd mismatch for ${c.sub}`);
+    for (const [k, v] of Object.entries(c.check)) {
+      assert.equal(parsed.patch[k], v, `Round-trip mismatch in ${c.sub} key ${k}: got ${parsed.patch[k]}, want ${v}`);
+    }
+  }
+
+  const appSrc = fs.readFileSync(path.join(ROOT, 'js', 'app.js'), 'utf8');
+  assert.equal(/mc-quick-hint/.test(appSrc), false, 'momentum-collisions/js/app.js must use pl-quick-hint, not mc-quick-hint');
+  assert.match(appSrc, /attachSharedLabControls/);
 });

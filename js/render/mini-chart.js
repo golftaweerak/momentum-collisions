@@ -12,10 +12,10 @@
  *        - Mode 4: h(u) parabola + current dot + h = L slack limit
  */
 
-import { WALL_PRESETS, evaluateImpulseTimeline, sampleForceCurve } from '../core/physics-impulse.js?v=11';
-import { solveCollision1D, evaluateAirTrackAt, evaluateExplosionAt } from '../core/physics-collision1d.js?v=11';
-import { solveCollision2D, evaluateCollision2DAt, solveNewtonsCradle } from '../core/physics-collision2d.js?v=11';
-import { solveBallisticPendulum, evaluateBallisticAt } from '../core/physics-ballistic.js?v=11';
+import { WALL_PRESETS, evaluateImpulseTimeline, sampleForceCurve } from '../core/physics-impulse.js?v=14';
+import { solveCollision1D, evaluateAirTrackAt, evaluateExplosionAt } from '../core/physics-collision1d.js?v=14';
+import { solveCollision2D, evaluateCollision2DAt, solveNewtonsCradle } from '../core/physics-collision2d.js?v=14';
+import { solveBallisticPendulum, evaluateBallisticAt } from '../core/physics-ballistic.js?v=14';
 
 function prepCanvas(canvas) {
   if (!canvas) return null;
@@ -60,7 +60,8 @@ function computeConservationSnapshot(state) {
       massKg: state.massKg ?? 1000,
       uMs: state.uMs ?? 15,
       restitution: state.restitution ?? preset.restitution,
-      deltaTSec: state.deltaTSec ?? preset.deltaTSec
+      deltaTSec: state.deltaTSec ?? preset.deltaTSec,
+      g: state.g
     });
     const sum = sim.summary;
     const pRef = Math.max(1e-6, sum.massKg * sum.uMs);
@@ -98,7 +99,7 @@ function computeConservationSnapshot(state) {
       ekFrac: sim.ekTotal / eRef,
       ekText: `${((sim.ekTotal / eRef) * 100).toFixed(0)}%`,
       epFrac: Math.max(0, 1 - sim.ekTotal / eRef),
-      epLabel: 'E_sp',
+      epLabel: 'Esp',
       lossFrac: 0,
       lossText: '0%',
       scaleMax: 1.0,
@@ -135,7 +136,8 @@ function computeConservationSnapshot(state) {
   if (mode === 'mode3' && state.mode3SubView === '3B') {
     const sol = solveNewtonsCradle({
       liftCount: state.cradleLift ?? 2,
-      mode: state.cradleMode || 'real'
+      mode: state.cradleMode || 'real',
+      g: state.g
     });
     const ekRatio = sol.ekRatioPct / 100;
     const scaleMax = Math.max(1.0, ekRatio > 1 ? Math.max(2.0, ekRatio) : 1.0);
@@ -189,7 +191,8 @@ function computeConservationSnapshot(state) {
     bulletMassKg: (state.bulletMassG ?? 20) / 1000,
     blockMassKg: state.blockMassKg ?? 1.98,
     bulletSpeedMs: state.bulletSpeedMs ?? 300,
-    ropeLengthM: state.pendulumLenM ?? 1.5
+    ropeLengthM: state.pendulumLenM ?? 1.5,
+    g: state.g
   });
   const sol = sim.solution;
   const pRef = Math.max(1e-6, sol.pInitial);
@@ -503,7 +506,8 @@ function renderMiniCurve(ctx, w, h, state, isDark) {
     bulletMassKg: (state.bulletMassG ?? 20) / 1000,
     blockMassKg: state.blockMassKg ?? 1.98,
     bulletSpeedMs: 600,
-    ropeLengthM: state.pendulumLenM ?? 1.5
+    ropeLengthM: state.pendulumLenM ?? 1.5,
+    g: state.g
   });
   const maxHCm = Math.max(20, maxSol.maxHeightM * 100 * 1.15);
   drawAxes('ความสูง h(u) ลูกตุ้ม', 'ความเร็ว u (0–600 m/s)');
@@ -516,7 +520,8 @@ function renderMiniCurve(ctx, w, h, state, isDark) {
       bulletMassKg: (state.bulletMassG ?? 20) / 1000,
       blockMassKg: state.blockMassKg ?? 1.98,
       bulletSpeedMs: Math.max(50, u),
-      ropeLengthM: state.pendulumLenM ?? 1.5
+      ropeLengthM: state.pendulumLenM ?? 1.5,
+      g: state.g
     });
     const hh = u < 5 ? 0 : sol.maxHeightM * 100;
     const px = pad.l + (u / 600) * pw;
@@ -530,7 +535,8 @@ function renderMiniCurve(ctx, w, h, state, isDark) {
     bulletMassKg: (state.bulletMassG ?? 20) / 1000,
     blockMassKg: state.blockMassKg ?? 1.98,
     bulletSpeedMs: curU,
-    ropeLengthM: state.pendulumLenM ?? 1.5
+    ropeLengthM: state.pendulumLenM ?? 1.5,
+    g: state.g
   });
   ctx.fillStyle = c.loss;
   ctx.beginPath();

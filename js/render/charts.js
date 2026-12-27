@@ -4,11 +4,11 @@
  * auto-scaled small-loss ΔEk curve, and live current-state marker dots.
  */
 
-import { WALL_PRESETS, evaluateImpulseTimeline, sampleForceCurve } from '../core/physics-impulse.js?v=11';
-import { solveCollision1D } from '../core/physics-collision1d.js?v=11';
-import { solveCollision2D } from '../core/physics-collision2d.js?v=11';
-import { solveBallisticPendulum } from '../core/physics-ballistic.js?v=11';
-import { renderConservationBarsOnCanvas } from './mini-chart.js?v=11';
+import { WALL_PRESETS, evaluateImpulseTimeline, sampleForceCurve } from '../core/physics-impulse.js?v=14';
+import { solveCollision1D } from '../core/physics-collision1d.js?v=14';
+import { solveCollision2D } from '../core/physics-collision2d.js?v=14';
+import { solveBallisticPendulum } from '../core/physics-ballistic.js?v=14';
+import { renderConservationBarsOnCanvas } from './mini-chart.js?v=14';
 
 function prepCanvas(canvas) {
   if (!canvas) return null;
@@ -82,7 +82,7 @@ function renderImpulseChart(state, isDark) {
   const presetKey = state.wallType === 'crumple' ? 'crumple' : 'concrete';
   const altKey = presetKey === 'concrete' ? 'crumple' : 'concrete';
   const activeDt = state.deltaTSec ?? WALL_PRESETS[presetKey].deltaTSec;
-  const base = { massKg: state.massKg ?? 1000, uMs: state.uMs ?? 15, restitution: state.restitution ?? 0.15, dangerThresholdN: 200000 };
+  const base = { massKg: state.massKg ?? 1000, uMs: state.uMs ?? 15, restitution: state.restitution ?? 0.15, dangerThresholdN: 200000, g: state.g };
   const cActive = sampleForceCurve({ ...base, deltaTSec: activeDt }, 80);
   const cAlt = sampleForceCurve({ ...base, deltaTSec: WALL_PRESETS[altKey].deltaTSec }, 80);
   const maxF = Math.max(cActive.fMaxMag, cAlt.fMaxMag, 200000) * 1.15;
@@ -230,7 +230,8 @@ function renderBallisticChart(state, isDark) {
     bulletMassKg: (state.bulletMassG ?? 20) / 1000,
     blockMassKg: state.blockMassKg ?? 1.98,
     bulletSpeedMs: 600,
-    ropeLengthM: ropeL
+    ropeLengthM: ropeL,
+    g: state.g
   });
   const maxHCm = Math.max(20, maxSol.maxHeightM * 100 * 1.15);
 
@@ -265,7 +266,8 @@ function renderBallisticChart(state, isDark) {
       bulletMassKg: (state.bulletMassG ?? 20) / 1000,
       blockMassKg: state.blockMassKg ?? 1.98,
       bulletSpeedMs: Math.max(50, u),
-      ropeLengthM: ropeL
+      ropeLengthM: ropeL,
+      g: state.g
     });
     const hh = u < 1 ? 0 : sol.maxHeightM * 100;
     const x = pad.l + (u / 600) * pw;
@@ -278,7 +280,8 @@ function renderBallisticChart(state, isDark) {
     bulletMassKg: (state.bulletMassG ?? 20) / 1000,
     blockMassKg: state.blockMassKg ?? 1.98,
     bulletSpeedMs: curU,
-    ropeLengthM: ropeL
+    ropeLengthM: ropeL,
+    g: state.g
   });
   ctx.fillStyle = '#f97316';
   ctx.beginPath();

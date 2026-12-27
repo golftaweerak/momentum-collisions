@@ -5,9 +5,9 @@
 
 import { drawCleanLabel, flushCleanLabels, getCleanLabelColors } from '../../share/canvas-labels.js?v=10';
 import { getTikzPalette, drawProjectedVectorSet } from '../../share/realworld/tikz-diagram-core.js?v=10';
-import { makeCanvasMathOpts } from '../core/math-render.js?v=11';
-import { evaluateBallisticAt } from '../core/physics-ballistic.js?v=11';
-import { renderBallisticPendulum3D } from './pbr-lab-engine.js?v=11';
+import { makeCanvasMathOpts } from '../core/math-render.js?v=14';
+import { evaluateBallisticAt } from '../core/physics-ballistic.js?v=14';
+import { renderBallisticPendulum3D } from './pbr-lab-engine.js?v=14';
 
 export function drawBallisticDiagnosticPanel(ctx, panelRect, sim, { isDark = true, pal = getCleanLabelColors(isDark), compact = false } = {}) {
   const sol = sim.solution;
@@ -71,7 +71,8 @@ export function renderMode4Ballistic(ctx, rect, state, cam, { isDark = true, hid
     bulletMassKg: (state.bulletMassG ?? 20) / 1000,
     blockMassKg: state.blockMassKg ?? 1.98,
     bulletSpeedMs: state.bulletSpeedMs ?? 300,
-    ropeLengthM: state.pendulumLenM ?? 1.5
+    ropeLengthM: state.pendulumLenM ?? 1.5,
+    g: state.g
   });
   const sol = sim.solution;
   const diagPanelH = isDiag ? 76 : 0;
@@ -81,6 +82,7 @@ export function renderMode4Ballistic(ctx, rect, state, cam, { isDark = true, hid
   const stageRect = { x: rect.x, y: rect.y, w: rect.w, h: stageH };
 
   const res = renderBallisticPendulum3D(ctx, stageRect, sim, state, cam, isDark);
+  if (!res.rendered) return { fellBack: true };
 
   if (res.rendered) {
     const tPal = getTikzPalette(isDark);

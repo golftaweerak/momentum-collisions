@@ -5,9 +5,9 @@
 
 import { drawCleanLabel, flushCleanLabels, getCleanLabelColors } from '../../share/canvas-labels.js?v=10';
 import { getTikzPalette, drawProjectedVectorSet } from '../../share/realworld/tikz-diagram-core.js?v=10';
-import { makeCanvasMathOpts } from '../core/math-render.js?v=11';
-import { evaluateAirTrackAt, evaluateExplosionAt } from '../core/physics-collision1d.js?v=11';
-import { renderAirTrack3D } from './pbr-lab-engine.js?v=11';
+import { makeCanvasMathOpts } from '../core/math-render.js?v=14';
+import { evaluateAirTrackAt, evaluateExplosionAt } from '../core/physics-collision1d.js?v=14';
+import { renderAirTrack3D } from './pbr-lab-engine.js?v=14';
 
 function drawDualConservationBars(ctx, rect, { pRatio, ekRatio, pLabel, ekLabel, isDark, pal, shiftRight = false, bipolarZero = false, pColor = '#38bdf8', ekColor = '#f59e0b' }) {
   const barW = Math.min(240, rect.w * 0.36);
@@ -56,6 +56,7 @@ export function renderMode2Collision1D(ctx, rect, state, cam, { isDark = true } 
       springEnergyJ: state.springEnergyJ ?? 24
     });
     const res = renderAirTrack3D(ctx, rect, sim, state, cam, isDark, true);
+    if (!res.rendered) return { fellBack: true };
     if (res.rendered) {
       const tPal = getTikzPalette(isDark);
       drawProjectedVectorSet(ctx, res.vectors, tPal, { useHalo: true });
@@ -105,6 +106,7 @@ export function renderMode2Collision1D(ctx, rect, state, cam, { isDark = true } 
     e: state.restitution1d ?? 1
   });
   const res = renderAirTrack3D(ctx, rect, sim, state, cam, isDark, false);
+  if (!res.rendered) return { fellBack: true };
   const sol = sim.solution;
 
   if (res.rendered) {

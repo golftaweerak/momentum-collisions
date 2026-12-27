@@ -29,22 +29,11 @@ import {
   createBrassMassStack,
   positionOrbitCamera,
   projectPoint,
+  projectVec3D,
+  disposeThreeScene,
+  registerPhysicsSceneDisposer,
   disposePhysicsLabCore
 } from '../../share/realworld/physics-lab-core.js?v=10';
-
-function projectVec3D(camera, rect, origin3, dir3, worldLen, extra = {}) {
-  if (!Number.isFinite(worldLen) || worldLen < 0.06) return null;
-  const dLen = Math.hypot(dir3[0], dir3[1], dir3[2]);
-  if (dLen < 1e-5) return null;
-  const ux = dir3[0] / dLen;
-  const uy = dir3[1] / dLen;
-  const uz = dir3[2] / dLen;
-  const p0 = projectPoint(camera, rect, origin3[0], origin3[1], origin3[2]);
-  const p1 = projectPoint(camera, rect, origin3[0] + ux * worldLen, origin3[1] + uy * worldLen, origin3[2] + uz * worldLen);
-  if (!p0 || !p1) return null;
-  if (Math.hypot(p1.sx - p0.sx, p1.sy - p0.sy) < 5) return null;
-  return { sx0: p0.sx, sy0: p0.sy, sx1: p1.sx, sy1: p1.sy, ...extra };
-}
 
 const scenes = {
   impulse: null,
@@ -306,7 +295,8 @@ export function renderImpulseLab3D(ctx, rect, simData, state, cam, isDark = true
   const fLen = simData.forceMag > fThreshold ? clamp(simData.forceMag / 340000, 0.35, 2.20) : 0;
 
   positionOrbitCamera(s.camera, [0.35, 0.52, 0], cam, 6.2, rect, 1.75);
-  compositeRetinaWebGL(ctx, renderer, s.scene, s.camera, rect);
+  const __comp = compositeRetinaWebGL(ctx, renderer, s.scene, s.camera, rect);
+  if (__comp && __comp.rendered === false) return { rendered: false, vectors: [], fbdLabels: [], anchors: {} };
 
   const eqLen = 0.72;
   const vX = state.showFBD ? (cx + vDir[0] * 0.34) : (cx - 0.1);
@@ -519,7 +509,8 @@ export function renderAirTrack3D(ctx, rect, simData, state, cam, isDark, isExplo
   const pScale = 0.095;
 
   positionOrbitCamera(s.camera, [0, 0.30, 0], cam, 6.75, rect, 1.75);
-  compositeRetinaWebGL(ctx, renderer, s.scene, s.camera, rect);
+  const __comp = compositeRetinaWebGL(ctx, renderer, s.scene, s.camera, rect);
+  if (__comp && __comp.rendered === false) return { rendered: false, vectors: [], fbdLabels: [], anchors: {} };
 
   const g1Top = 0.54 + 0.20 * stack1;
   const g2Top = 0.54 + 0.20 * stack2;
@@ -759,7 +750,8 @@ export function renderBilliard2DTable3D(ctx, rect, simData, state, cam, isDark) 
 
   const aspectScale3A = rect.w / Math.max(1, rect.h) < 1.1 ? 1.16 : 1.0;
   positionOrbitCamera(s.camera, [0, 0.08, 0], { yawDeg: cam.yawDeg ?? -6, pitchDeg: cam.pitchDeg ?? 52, zoom: cam.zoom ?? 1.0 }, 5.7 * aspectScale3A, rect, 1.65);
-  compositeRetinaWebGL(ctx, renderer, s.scene, s.camera, rect);
+  const __comp = compositeRetinaWebGL(ctx, renderer, s.scene, s.camera, rect);
+  if (__comp && __comp.rendered === false) return { rendered: false, vectors: [], fbdLabels: [], anchors: {} };
 
   const vectors = [];
   const fbdLabels = [];
@@ -921,7 +913,8 @@ export function renderNewtonsCradle3D(ctx, rect, simData, state, cam, isDark = t
   const aspectScale3B = rect.w / Math.max(1, rect.h) < 1.1 ? 1.16 : 1.0;
   const dist = (state.cradleMode === 'hypothetical-wrong' ? 5.65 : 5.05) * aspectScale3B;
   positionOrbitCamera(s.camera, [0, 0.06, 0], cam, dist, rect, 1.55);
-  compositeRetinaWebGL(ctx, renderer, s.scene, s.camera, rect);
+  const __comp = compositeRetinaWebGL(ctx, renderer, s.scene, s.camera, rect);
+  if (__comp && __comp.rendered === false) return { rendered: false, vectors: [], fbdLabels: [], anchors: {} };
 
   const vectors = [];
   const fbdLabels = [];
@@ -945,7 +938,7 @@ export function renderNewtonsCradle3D(ctx, rect, simData, state, cam, isDark = t
     const vel = simData.vels[idx] || 0;
     const bx = s.balls[idx].mesh.position.x;
     const by = s.balls[idx].mesh.position.y;
-    const mg = sol.ballMassKg * 9.81;
+    const mg = sol.ballMassKg * sol.g;
     const T = mg * Math.cos(ang) + (sol.ballMassKg * vel * vel) / sol.ropeLengthM;
     const maxLen3B = s.ropeL - 0.16;
     const nScale = Math.min(0.72 / Math.max(0.1, mg), maxLen3B / Math.max(0.1, Math.max(T, mg)));
@@ -1115,7 +1108,8 @@ export function renderBallisticPendulum3D(ctx, rect, simData, state, cam, isDark
   const layers = state.layers || {};
   const isFlight = simData.phase === 'flight';
   positionOrbitCamera(s.camera, [0.1, 0.28, 0], cam, 5.85, rect, 1.65);
-  compositeRetinaWebGL(ctx, renderer, s.scene, s.camera, rect);
+  const __comp = compositeRetinaWebGL(ctx, renderer, s.scene, s.camera, rect);
+  if (__comp && __comp.rendered === false) return { rendered: false, vectors: [], fbdLabels: [], anchors: {} };
 
   const vectors = [];
   const fbdLabels = [];
@@ -1212,15 +1206,15 @@ export function renderBallisticPendulum3D(ctx, rect, simData, state, cam, isDark
 
 export function disposeMomentumLab3D() {
   Object.values(scenes).forEach((s) => {
-    if (!s || !s.scene) return;
-    s.scene.traverse((obj) => {
-      if (obj.geometry) obj.geometry.dispose();
-      if (obj.material) {
-        if (Array.isArray(obj.material)) obj.material.forEach((m) => m.dispose());
-        else obj.material.dispose();
-      }
-    });
+    if (s?.scene) disposeThreeScene(s.scene);
   });
   Object.keys(scenes).forEach((k) => { scenes[k] = null; });
   disposePhysicsLabCore();
 }
+
+registerPhysicsSceneDisposer(() => {
+  Object.values(scenes).forEach((s) => {
+    if (s?.scene) disposeThreeScene(s.scene);
+  });
+  Object.keys(scenes).forEach((k) => { scenes[k] = null; });
+});

@@ -6,13 +6,13 @@
 
 import { drawCleanLabel, flushCleanLabels, getCleanLabelColors } from '../../share/canvas-labels.js?v=10';
 import { getTikzPalette, drawProjectedVectorSet } from '../../share/realworld/tikz-diagram-core.js?v=10';
-import { makeCanvasMathOpts } from '../core/math-render.js?v=11';
+import { makeCanvasMathOpts } from '../core/math-render.js?v=14';
 import {
   WALL_PRESETS,
   evaluateImpulseTimeline,
   sampleForceCurve
-} from '../core/physics-impulse.js?v=11';
-import { renderImpulseLab3D } from './pbr-lab-engine.js?v=11';
+} from '../core/physics-impulse.js?v=14';
+import { renderImpulseLab3D } from './pbr-lab-engine.js?v=14';
 
 let lastScrubberRect = null;
 export function getLastImpulseScrubberRect() {
@@ -164,7 +164,8 @@ export function renderMode1Impulse(ctx, rect, state, cam, { isDark = true, hideB
     restitution: state.restitution ?? preset.restitution,
     deltaTSec: state.deltaTSec ?? preset.deltaTSec,
     maxDeformM: preset.maxDeformM,
-    dangerThresholdN: preset.dangerThresholdN
+    dangerThresholdN: preset.dangerThresholdN,
+    g: state.g
   };
 
   const progress = state.impulseProgress ?? 0;
@@ -176,6 +177,7 @@ export function renderMode1Impulse(ctx, rect, state, cam, { isDark = true, hideB
   const stageRect = { x: rect.x, y: rect.y, w: rect.w, h: stageH };
 
   const res3d = renderImpulseLab3D(ctx, stageRect, simData, state, cam, isDark);
+  if (!res3d.rendered) return { fellBack: true };
 
   const vc = isDark
     ? { v: '#34d399', p: '#38bdf8', f: '#fb923c', danger: '#f87171', ok: '#34d399' }

@@ -5,9 +5,9 @@
 
 import { drawCleanLabel, flushCleanLabels, getCleanLabelColors } from '../../share/canvas-labels.js?v=10';
 import { getTikzPalette, drawProjectedVectorSet, drawTikzPlaneSymbol } from '../../share/realworld/tikz-diagram-core.js?v=10';
-import { makeCanvasMathOpts } from '../core/math-render.js?v=11';
-import { evaluateCollision2DAt, evaluateNewtonsCradleAt } from '../core/physics-collision2d.js?v=11';
-import { renderBilliard2DTable3D, renderNewtonsCradle3D } from './pbr-lab-engine.js?v=11';
+import { makeCanvasMathOpts } from '../core/math-render.js?v=14';
+import { evaluateCollision2DAt, evaluateNewtonsCradleAt } from '../core/physics-collision2d.js?v=14';
+import { renderBilliard2DTable3D, renderNewtonsCradle3D } from './pbr-lab-engine.js?v=14';
 
 let lastAimHandle = null;
 export function getLastBilliardAimHandle() {
@@ -30,9 +30,11 @@ export function renderMode3Collision2D(ctx, rect, state, cam, { isDark = true } 
       releaseAngleDeg: 32,
       ropeLengthM: 1.0,
       ballMassKg: 0.25,
-      mode: state.cradleMode || 'real'
+      mode: state.cradleMode || 'real',
+      g: state.g
     });
     const res = renderNewtonsCradle3D(ctx, rect, sim, state, cam, isDark);
+    if (!res.rendered) return { fellBack: true };
     const sol = sim.solution;
 
     const tPal = getTikzPalette(isDark);
@@ -122,6 +124,7 @@ export function renderMode3Collision2D(ctx, rect, state, cam, { isDark = true } 
     e: state.restitution2d ?? 1.0
   });
   const res = renderBilliard2DTable3D(ctx, rect, sim, state, cam, isDark);
+  if (!res.rendered) return { fellBack: true };
   const sol = sim.solution;
   lastAimHandle = res.rendered ? res.anchors.aimHandle : null;
 

@@ -16,7 +16,7 @@ export const LAB_MISSIONS = [
     hintTh: 'สลับเป็นกันชนยุบตัวหรือปรับ Δt ให้มากกว่า 0.18 s',
     solvePatch: { activeMode: 'mode1', mode1SubView: '1B', wallType: 'crumple', deltaTSec: 0.28, massKg: 1000, uMs: 15, restitution: 0.15 },
     evaluate(s) {
-      const sum = computeImpulseSummary({ massKg: s.massKg, uMs: s.uMs, restitution: s.restitution, deltaTSec: s.deltaTSec });
+      const sum = computeImpulseSummary({ massKg: s.massKg, uMs: s.uMs, restitution: s.restitution, deltaTSec: s.deltaTSec, g: s.g });
       const checks = [
         { label: 'เวลาปะทะ Δt ≥ 0.18 s', pass: sum.deltaTSec >= 0.18 },
         { label: 'ยอดแรง Fmax < 200 kN', pass: sum.fMaxMag < 200000 }
@@ -108,7 +108,7 @@ export const LAB_MISSIONS = [
     hintTh: 'สลับไปโหมด 3B ตั้งง้าง 2 ลูก แล้วเลือกสมมติฐานผิด',
     solvePatch: { activeMode: 'mode3', mode3SubView: '3B', cradleLift: 2, cradleMode: 'hypothetical-wrong' },
     evaluate(s) {
-      const sol = solveNewtonsCradle({ liftCount: s.cradleLift, mode: s.cradleMode });
+      const sol = solveNewtonsCradle({ liftCount: s.cradleLift, mode: s.cradleMode, g: s.g });
       const checks = [
         { label: 'ง้างอย่างน้อย 2 ลูก', pass: sol.liftCount >= 2 },
         { label: 'พบว่า Ek พุ่ง ≥ 200%', pass: sol.violatesEnergy && sol.ekRatioPct >= 199 }
@@ -127,7 +127,8 @@ export const LAB_MISSIONS = [
         bulletMassKg: (s.bulletMassG ?? 20) / 1000,
         blockMassKg: s.blockMassKg ?? 1.98,
         bulletSpeedMs: s.bulletSpeedMs ?? 300,
-        ropeLengthM: s.pendulumLenM ?? 1.5
+        ropeLengthM: s.pendulumLenM ?? 1.5,
+        g: s.g
       });
       const checks = [
         { label: 'อยู่ในโหมดลูกตุ้มขีปนศาสตร์', pass: s.activeMode === 'mode4' },

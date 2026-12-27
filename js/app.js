@@ -5,22 +5,26 @@
  * Mode 3A aim-line drag, 8 Missions, 10 Scenarios, Split 50:50 & Offline PWA.
  */
 
-import { WALL_PRESETS, computeImpulseSummary, evaluateImpulseTimeline } from './core/physics-impulse.js?v=11';
-import { PRESETS_1D, solveCollision1D, evaluateAirTrackAt, solveExplosion1D } from './core/physics-collision1d.js?v=11';
-import { solveCollision2D, evaluateCollision2DAt, solveNewtonsCradle } from './core/physics-collision2d.js?v=11';
-import { solveBallisticPendulum, evaluateBallisticAt } from './core/physics-ballistic.js?v=11';
-import { QUICK_SCENARIOS, getActiveParamSubview, computeDynamicMechanismSummary } from './core/scenarios.js?v=11';
-import { LAB_MISSIONS, evaluateMission } from './core/missions.js?v=11';
-import { renderOfflineStaticMath, renderOfflineMixedHtml, renderOfflineTexToHtml } from './core/math-render.js?v=11';
-import { drawStaticBackdrop, getDefaultLayerVisibility } from './render/backdrop.js?v=11';
-import { renderMode1Impulse, getLastImpulseScrubberRect, drawImpulseForceGraph } from './render/mode1-impulse.js?v=11';
-import { renderMode2Collision1D } from './render/mode2-collision1d.js?v=11';
-import { renderMode3Collision2D, getLastBilliardAimHandle } from './render/mode3-collision2d.js?v=11';
-import { renderMode4Ballistic, drawBallisticDiagnosticPanel } from './render/mode4-ballistic.js?v=11';
-import { renderModeDiagram2D, getLastDiagramAimHandle } from './render/diagram-2d.js?v=11';
-import { renderLiveCharts } from './render/charts.js?v=11';
-import { renderMiniChart } from './render/mini-chart.js?v=11';
-import { disposeMomentumLab3D } from './render/pbr-lab-engine.js?v=11';
+import { WALL_PRESETS, computeImpulseSummary, evaluateImpulseTimeline } from './core/physics-impulse.js?v=14';
+import { PRESETS_1D, solveCollision1D, evaluateAirTrackAt, solveExplosion1D } from './core/physics-collision1d.js?v=14';
+import { solveCollision2D, evaluateCollision2DAt, solveNewtonsCradle } from './core/physics-collision2d.js?v=14';
+import { solveBallisticPendulum, evaluateBallisticAt } from './core/physics-ballistic.js?v=14';
+import { QUICK_SCENARIOS, getActiveParamSubview, computeDynamicMechanismSummary, MC_BRIDGE_SCHEMA } from './core/scenarios.js?v=14';
+import { LAB_MISSIONS, evaluateMission } from './core/missions.js?v=14';
+import { renderOfflineStaticMath, renderOfflineMixedHtml, renderOfflineTexToHtml } from './core/math-render.js?v=14';
+import { drawStaticBackdrop, getDefaultPhysicsLayers } from '../share/realworld/physics-lab-core.js?v=10';
+import { G_DEFAULT } from '../share/realworld/physics-solvers.js?v=10';
+import { parseSimBridgeParams } from '../share/sim-bridge.js?v=10';
+import { attachSharedLabControls } from '../share/physics-lab-shell.js?v=10';
+import { applyExternalThemeSync } from '../share/aurora-sidebar.js?v=10';
+import { renderMode1Impulse, getLastImpulseScrubberRect, drawImpulseForceGraph } from './render/mode1-impulse.js?v=14';
+import { renderMode2Collision1D } from './render/mode2-collision1d.js?v=14';
+import { renderMode3Collision2D, getLastBilliardAimHandle } from './render/mode3-collision2d.js?v=14';
+import { renderMode4Ballistic, drawBallisticDiagnosticPanel } from './render/mode4-ballistic.js?v=14';
+import { renderModeDiagram2D, getLastDiagramAimHandle } from './render/diagram-2d.js?v=14';
+import { renderLiveCharts } from './render/charts.js?v=14';
+import { renderMiniChart } from './render/mini-chart.js?v=14';
+import { disposeMomentumLab3D } from './render/pbr-lab-engine.js?v=14';
 import { drawCleanLabel, getCleanLabelColors } from '../share/canvas-labels.js?v=10';
 
 const TIP_KEY = 'mc_tip_dismissed_v1';
@@ -81,6 +85,7 @@ const DEFAULT_STATE = {
   bulletSpeedMs: 300,
   pendulumLenM: 1.5,
   simTime4: 0,
+  g: G_DEFAULT,
   playing: false,
   speedIdx: 2,
   splitActive: false,
@@ -121,8 +126,19 @@ export function initMomentumCollisionsApp({ initAuroraSidebar, toggleColorMode }
   }
 
   const state = structuredClone(DEFAULT_STATE);
-  Object.assign(state.layers, getDefaultLayerVisibility(window.innerWidth, window.innerHeight));
+  Object.assign(state.layers, getDefaultPhysicsLayers(window.innerWidth, window.innerHeight, { showMomentumVec: true }));
+  const parsedBridge = parseSimBridgeParams(window.location.search, { ...MC_BRIDGE_SCHEMA, speeds: SPEEDS });
+  const isEmbed = parsedBridge.isEmbed;
+  if (parsedBridge.meta.preset) {
+    const sc = QUICK_SCENARIOS.find((x) => x.id === parsedBridge.meta.preset);
+    if (sc?.patch) Object.assign(state, sc.patch);
+  }
+  Object.assign(state, parsedBridge.patch);
+  if (parsedBridge.meta.mechOverride !== null) state.layers.showMechBar = parsedBridge.meta.mechOverride;
+  else if (state.viewMode === 'compare') state.layers.showMechBar = false;
   const cams = defaultCams();
+  let sharedControls = null;
+  let dragMode = null; // 'orbit' | 'scrub' | 'aim'
 
   let activeMissionId = null;
   let completedMissions = new Set();
@@ -138,10 +154,17 @@ export function initMomentumCollisionsApp({ initAuroraSidebar, toggleColorMode }
     sidebarId: 'controlSidebar',
     toggleBtnId: 'ggSidebarToggleBtn',
     closeBtnId: 'ggSidebarCloseBtn',
-    defaultOpenDesktop: true,
+    defaultOpenDesktop: !isEmbed,
     currentLab: 'momentum-collisions'
   });
+  if (parsedBridge.meta.theme || parsedBridge.meta.shop) {
+    applyExternalThemeSync({ colorMode: parsedBridge.meta.theme, shopTheme: parsedBridge.meta.shop });
+  }
   syncThemeMeta();
+  if (parsedBridge.meta.lock) {
+    const svb = document.getElementById('mcSubViewBar');
+    if (svb) svb.hidden = true;
+  }
 
   const canvas = document.getElementById('mcCanvas');
   const ctx = canvas?.getContext('2d');
@@ -164,15 +187,27 @@ export function initMomentumCollisionsApp({ initAuroraSidebar, toggleColorMode }
   const miniCanvas = document.getElementById('mcMiniChartCanvas');
   const miniCollapseBtn = document.getElementById('mcMiniCollapseBtn');
   const fbdBtn = document.getElementById('mcFbdBtn');
-  const exportPngBtn = document.getElementById('btnExportDiagramPng');
   const chartsParamSwitch = document.getElementById('mcChartsParamSwitch');
+
+  const syncGravityUi = () => {
+    const gVal = Number(state.g);
+    document.querySelectorAll('[data-gravity-opt]').forEach((b) => {
+      const active = Math.abs(gVal - Number(b.getAttribute('data-gravity-opt'))) < 0.02;
+      b.classList.toggle('is-active', active);
+      b.setAttribute('aria-pressed', String(active));
+    });
+  };
+  const syncTouchPolicy = () => {
+    sharedControls?.applyTouchPolicyToCanvas(canvas, dragMode);
+  };
 
   let quickBarOpen = false;
   let miniView = 'bars';
-  let miniCollapsed = window.innerWidth < 1100;
+  let miniCollapsed = window.innerWidth < 1100 || state.viewMode === 'compare';
   let chartsParamGroup = '1';
   let diagramScrubberRect = null;
   let last3dPaneRect = null;
+  let fellBackToDiagram = false;
   let lastFormulaTex = null;
   let lastBodyKey = null;
   let lastHudSyncTs = 0;
@@ -193,7 +228,9 @@ export function initMomentumCollisionsApp({ initAuroraSidebar, toggleColorMode }
     const pFbd = document.getElementById('popShowFbd');
     if (cFbd) cFbd.checked = Boolean(state.showFBD);
     if (pFbd) pFbd.checked = Boolean(state.showFBD);
+    const exportPngBtn = document.getElementById('btnExportDiagramPng');
     if (exportPngBtn) exportPngBtn.hidden = state.viewMode === '3d';
+    syncTouchPolicy();
   }
 
   function syncMiniChartUi() {
@@ -212,7 +249,7 @@ export function initMomentumCollisionsApp({ initAuroraSidebar, toggleColorMode }
       miniCollapseBtn.textContent = effCollapsed ? 'กราฟ' : 'พับ';
       miniCollapseBtn.setAttribute('aria-expanded', String(!effCollapsed));
     }
-    document.querySelectorAll('.mc-mini-tab').forEach((tab) => {
+    document.querySelectorAll('.pl-mini-tab').forEach((tab) => {
       const act = tab.getAttribute('data-mini-view') === miniView;
       tab.classList.toggle('is-active', act);
       tab.setAttribute('aria-selected', String(act));
@@ -257,7 +294,7 @@ export function initMomentumCollisionsApp({ initAuroraSidebar, toggleColorMode }
     if (!canvas) return metrics;
     if (metrics.width > 0 && metrics.height > 0) return metrics;
     const r = canvas.getBoundingClientRect();
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = Math.min(window.devicePixelRatio || 1, isEmbed ? 1.5 : 2);
     const w = Math.max(1, Math.round(r.width));
     const h = Math.max(1, Math.round(r.height));
     metrics.width = w;
@@ -265,7 +302,7 @@ export function initMomentumCollisionsApp({ initAuroraSidebar, toggleColorMode }
     metrics.dpr = dpr;
     canvas.width = Math.round(w * dpr);
     canvas.height = Math.round(h * dpr);
-    const topEl = document.querySelector('.mc-stage-top');
+    const topEl = document.querySelector('.pl-stage-top');
     const topH = topEl ? Math.round(topEl.getBoundingClientRect().height + 14) : 54;
     metrics.topSafe = Math.max(48, topH);
     const dockEl = document.getElementById('mcControlDock');
@@ -299,15 +336,26 @@ export function initMomentumCollisionsApp({ initAuroraSidebar, toggleColorMode }
       ctx.beginPath();
       ctx.rect(targetRect.x, targetRect.y, targetRect.w, targetRect.h);
       ctx.clip();
-      if (state.activeMode === 'mode1') renderMode1Impulse(ctx, targetRect, state, cam, { isDark, ...opts });
-      else if (state.activeMode === 'mode2') renderMode2Collision1D(ctx, targetRect, state, cam, { isDark, ...opts });
-      else if (state.activeMode === 'mode3') renderMode3Collision2D(ctx, targetRect, state, cam, { isDark, ...opts });
-      else if (state.activeMode === 'mode4') renderMode4Ballistic(ctx, targetRect, state, cam, { isDark, ...opts });
+      let res = null;
+      if (state.activeMode === 'mode1') res = renderMode1Impulse(ctx, targetRect, state, cam, { isDark, ...opts });
+      else if (state.activeMode === 'mode2') res = renderMode2Collision1D(ctx, targetRect, state, cam, { isDark, ...opts });
+      else if (state.activeMode === 'mode3') res = renderMode3Collision2D(ctx, targetRect, state, cam, { isDark, ...opts });
+      else if (state.activeMode === 'mode4') res = renderMode4Ballistic(ctx, targetRect, state, cam, { isDark, ...opts });
+      if (res && res.fellBack) {
+        fellBackToDiagram = true;
+        renderModeDiagram2D(ctx, targetRect, state, {
+          isDark,
+          compact: targetRect.w < 540,
+          setScrubber: (sr) => { diagramScrubberRect = sr; },
+          ...opts
+        });
+      }
       ctx.restore();
     };
 
     diagramScrubberRect = null;
     last3dPaneRect = null;
+    fellBackToDiagram = false;
 
     if (state.viewMode === 'diagram') {
       renderModeDiagram2D(ctx, rect, state, {
@@ -374,7 +422,7 @@ export function initMomentumCollisionsApp({ initAuroraSidebar, toggleColorMode }
           maxDeformM: preset.maxDeformM,
           dangerThresholdN: preset.dangerThresholdN
         };
-        const simData = evaluateImpulseTimeline(state.impulseProgress ?? 0, params);
+        const simData = evaluateImpulseTimeline(state.impulseProgress ?? 0, { ...params, g: state.g });
         diagramScrubberRect = drawImpulseForceGraph(
           ctx,
           { x: rect.x + 56, y: panesRect.y + panesRect.h + 12, w: Math.max(140, rect.w - 84), h: Math.max(60, bottomPanelH - 36) },
@@ -387,7 +435,8 @@ export function initMomentumCollisionsApp({ initAuroraSidebar, toggleColorMode }
           bulletMassKg: (state.bulletMassG ?? 20) / 1000,
           blockMassKg: state.blockMassKg ?? 1.98,
           bulletSpeedMs: state.bulletSpeedMs ?? 300,
-          ropeLengthM: state.pendulumLenM ?? 1.5
+          ropeLengthM: state.pendulumLenM ?? 1.5,
+          g: state.g
         });
         drawBallisticDiagnosticPanel(
           ctx,
@@ -419,7 +468,7 @@ export function initMomentumCollisionsApp({ initAuroraSidebar, toggleColorMode }
     list.forEach((item) => {
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.className = `mc-chip-btn${activeKey === item.key ? ' is-active' : ''}`;
+      btn.className = `pl-chip-btn${activeKey === item.key ? ' is-active' : ''}`;
       btn.setAttribute('data-subview', item.key);
       btn.setAttribute('aria-pressed', String(activeKey === item.key));
       btn.textContent = item.label;
@@ -434,6 +483,7 @@ export function initMomentumCollisionsApp({ initAuroraSidebar, toggleColorMode }
         syncSidebarParamGroups();
         renderSubViewBar();
         renderQuickControls();
+        syncMiniChartUi();
         invalidateMetrics();
         updateHudAndReadouts();
         drawCurrent();
@@ -450,7 +500,7 @@ export function initMomentumCollisionsApp({ initAuroraSidebar, toggleColorMode }
     document.querySelectorAll('[data-chart-param]').forEach((b) => {
       b.classList.toggle('is-active', b.getAttribute('data-chart-param') === chartsParamGroup);
     });
-    document.querySelectorAll('.mc-subview-group').forEach((grp) => {
+    document.querySelectorAll('.pl-subview-group').forEach((grp) => {
       const tag = grp.getAttribute('data-param-subview');
       let show = false;
       if (tag === '1' && (sv === '1' || sv === '1A' || sv === '1B')) show = true;
@@ -524,6 +574,8 @@ export function initMomentumCollisionsApp({ initAuroraSidebar, toggleColorMode }
 
     if (speedBtn) speedBtn.textContent = `${SPEEDS[state.speedIdx]}×`;
     playBtn?.classList.toggle('is-playing', state.playing);
+    playBtn?.setAttribute('aria-pressed', String(state.playing));
+    playBtn?.setAttribute('aria-label', state.playing ? 'หยุดชั่วคราว' : 'เล่นการจำลอง');
   }
 
   function renderQuickControls() {
@@ -536,46 +588,46 @@ export function initMomentumCollisionsApp({ initAuroraSidebar, toggleColorMode }
 
     const sv = getActiveParamSubview(state);
     const slider = (key, label, min, max, step, val, fmt) => (
-      `<div class="mc-quick-slider"><label for="qq_${key}">${label}</label>` +
+      `<div class="pl-quick-slider"><label for="qq_${key}">${label}</label>` +
       `<input id="qq_${key}" type="range" data-qq-key="${key}" min="${min}" max="${max}" step="${step}" value="${val}">` +
-      `<span class="mc-quick-val" id="qqv_${key}">${fmt(val)}</span></div>`
+      `<span class="pl-quick-val" id="qqv_${key}">${fmt(val)}</span></div>`
     );
 
     let html = '';
     if (sv === '1A' || sv === '1B') {
-      html = `<div class="mc-quick-row">` +
-        `<button type="button" class="mc-quick-btn${state.wallType === 'concrete' ? ' is-active' : ''}" data-qq-wall="concrete">กำแพงแข็ง</button>` +
-        `<button type="button" class="mc-quick-btn${state.wallType === 'crumple' ? ' is-active' : ''}" data-qq-wall="crumple">โซนยุบตัว</button>` +
+      html = `<div class="pl-quick-row">` +
+        `<button type="button" class="pl-quick-btn${state.wallType === 'concrete' ? ' is-active' : ''}" data-qq-wall="concrete">กำแพงแข็ง</button>` +
+        `<button type="button" class="pl-quick-btn${state.wallType === 'crumple' ? ' is-active' : ''}" data-qq-wall="crumple">โซนยุบตัว</button>` +
         `</div>` +
         slider('deltaTSec', 'เวลา Δt', 0.02, 0.45, 0.01, state.deltaTSec, (v) => `${Number(v).toFixed(2)} s`) +
         slider('restitution', 'คืนตัว e', 0, 1, 0.05, state.restitution, (v) => Number(v).toFixed(2)) +
-        `<p class="mc-quick-hint">e = |v|/|u| : 0 ติดกำแพง, 1 เด้งเร็วเท่าเดิม</p>` +
+        `<p class="pl-quick-hint">e = |v|/|u| : 0 ติดกำแพง, 1 เด้งเร็วเท่าเดิม</p>` +
         slider('uMs', 'ความเร็ว u', 4, 30, 1, state.uMs, (v) => `${v} m/s`);
     } else if (sv === '2A') {
-      html = `<div class="mc-quick-row">` +
-        `<button type="button" class="mc-quick-btn" data-qq-preset1d="equal-elastic">มวลเท่ากัน</button>` +
-        `<button type="button" class="mc-quick-btn" data-qq-preset1d="heavy-hits-light">ใหญ่ชนเบา</button>` +
-        `<button type="button" class="mc-quick-btn" data-qq-preset1d="sticky-inelastic">ติดกัน e=0</button>` +
+      html = `<div class="pl-quick-row">` +
+        `<button type="button" class="pl-quick-btn" data-qq-preset1d="equal-elastic">มวลเท่ากัน</button>` +
+        `<button type="button" class="pl-quick-btn" data-qq-preset1d="heavy-hits-light">ใหญ่ชนเบา</button>` +
+        `<button type="button" class="pl-quick-btn" data-qq-preset1d="sticky-inelastic">ติดกัน e=0</button>` +
         `</div>` +
         slider('restitution1d', 'คืนตัว e', 0, 1, 0.05, state.restitution1d, (v) => Number(v).toFixed(2)) +
-        `<p class="mc-quick-hint">e = (v₂−v₁)/(u₁−u₂) : 0 ติดกัน, 1 ยืดหยุ่นสมบูรณ์</p>` +
+        `<p class="pl-quick-hint">e = (v₂−v₁)/(u₁−u₂) : 0 ติดกัน, 1 ยืดหยุ่นสมบูรณ์</p>` +
         slider('m1', 'มวล m₁', 0.5, 10, 0.5, state.m1, (v) => `${Number(v).toFixed(1)} kg`);
     } else if (sv === '2B') {
       html = slider('expM1', 'มวล m₁', 0.5, 10, 0.5, state.expM1, (v) => `${Number(v).toFixed(1)} kg`) +
         slider('expM2', 'มวล m₂', 0.5, 10, 0.5, state.expM2, (v) => `${Number(v).toFixed(1)} kg`) +
         slider('springEnergyJ', 'สปริง E', 4, 80, 2, state.springEnergyJ, (v) => `${v} J`);
     } else if (sv === '3A') {
-      html = `<div class="mc-quick-row">` +
-        `<button type="button" class="mc-quick-btn" data-qq-rightangle="1">ตั้งค่ามุมฉาก 90°</button>` +
+      html = `<div class="pl-quick-row">` +
+        `<button type="button" class="pl-quick-btn" data-qq-rightangle="1">ตั้งค่ามุมฉาก 90°</button>` +
         `</div>` +
         slider('bRatio', 'เยื้องศูนย์ b', -0.92, 0.92, 0.02, state.bRatio, (v) => Number(v).toFixed(2)) +
         slider('restitution2d', 'คืนตัว e', 0, 1, 0.05, state.restitution2d, (v) => Number(v).toFixed(2)) +
-        `<p class="mc-quick-hint">e = (v₂−v₁)/(u₁−u₂) : 1 ยืดหยุ่นสมบูรณ์ (มุมฉาก 90°)</p>` +
+        `<p class="pl-quick-hint">e = (v₂−v₁)/(u₁−u₂) : 1 ยืดหยุ่นสมบูรณ์ (มุมฉาก 90°)</p>` +
         slider('u1_2d', 'ความเร็ว u₁', 1.5, 8.0, 0.5, state.u1_2d, (v) => `${Number(v).toFixed(1)} m/s`);
     } else if (sv === '3B') {
-      html = `<div class="mc-quick-row">` +
-        `<button type="button" class="mc-quick-btn${state.cradleMode === 'real' ? ' is-active' : ''}" data-qq-cradle="real">ของจริง</button>` +
-        `<button type="button" class="mc-quick-btn${state.cradleMode === 'hypothetical-wrong' ? ' is-active' : ''}" data-qq-cradle="hypothetical-wrong">สมมติฐานผิด</button>` +
+      html = `<div class="pl-quick-row">` +
+        `<button type="button" class="pl-quick-btn${state.cradleMode === 'real' ? ' is-active' : ''}" data-qq-cradle="real">ของจริง</button>` +
+        `<button type="button" class="pl-quick-btn${state.cradleMode === 'hypothetical-wrong' ? ' is-active' : ''}" data-qq-cradle="hypothetical-wrong">สมมติฐานผิด</button>` +
         `</div>` +
         slider('cradleLift', 'ง้างกี่ลูก', 1, 4, 1, state.cradleLift, (v) => `${v} ลูก`);
     } else {
@@ -661,7 +713,7 @@ export function initMomentumCollisionsApp({ initAuroraSidebar, toggleColorMode }
     if (dockStatus) {
       const sv = getActiveParamSubview(state);
       if (sv === '1A' || sv === '1B') {
-        const tl = evaluateImpulseTimeline(state.impulseProgress ?? 0, { wallType: state.wallType, massKg: state.massKg, uMs: state.uMs, restitution: state.restitution, deltaTSec: state.deltaTSec });
+        const tl = evaluateImpulseTimeline(state.impulseProgress ?? 0, { wallType: state.wallType, massKg: state.massKg, uMs: state.uMs, restitution: state.restitution, deltaTSec: state.deltaTSec, g: state.g });
         const fShow = tl.phase === 'impact' ? `F(t) ${(tl.forceMag / 1000).toFixed(0)}` : `Fmax ${(tl.summary.fMaxMag / 1000).toFixed(0)}`;
         dockStatus.textContent = `Δt ${tl.summary.deltaTSec.toFixed(2)} s • ${fShow} kN`;
       } else if (sv === '2A') {
@@ -674,10 +726,10 @@ export function initMomentumCollisionsApp({ initAuroraSidebar, toggleColorMode }
         const s = solveCollision2D({ m1: state.m1_2d, m2: state.m2_2d, u1: state.u1_2d, bRatio: state.bRatio, e: state.restitution2d });
         dockStatus.textContent = `มุม ${s.sepAngleDeg.toFixed(1)}° • b ${s.bRatio.toFixed(2)}`;
       } else if (sv === '3B') {
-        const s = solveNewtonsCradle({ liftCount: state.cradleLift, mode: state.cradleMode });
+        const s = solveNewtonsCradle({ liftCount: state.cradleLift, mode: state.cradleMode, g: state.g });
         dockStatus.textContent = `ออก ${s.outCount} ลูก • Ek ${s.ekRatioPct.toFixed(0)}%`;
       } else {
-        const s = solveBallisticPendulum({ bulletMassKg: state.bulletMassG / 1000, blockMassKg: state.blockMassKg, bulletSpeedMs: state.bulletSpeedMs, ropeLengthM: state.pendulumLenM });
+        const s = solveBallisticPendulum({ bulletMassKg: state.bulletMassG / 1000, blockMassKg: state.blockMassKg, bulletSpeedMs: state.bulletSpeedMs, ropeLengthM: state.pendulumLenM, g: state.g });
         dockStatus.textContent = `h ${(s.maxHeightM * 100).toFixed(1)} cm • V ${s.vAfterEmbed.toFixed(2)} m/s`;
       }
     }
@@ -712,7 +764,7 @@ export function initMomentumCollisionsApp({ initAuroraSidebar, toggleColorMode }
     LAB_MISSIONS.forEach((m) => {
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.className = `mc-mission-btn${completedMissions.has(m.id) ? ' is-done' : ''}`;
+      btn.className = `pl-mission-btn${completedMissions.has(m.id) ? ' is-done' : ''}`;
       const strong = document.createElement('strong');
       strong.textContent = m.titleTh;
       const small = document.createElement('small');
@@ -738,7 +790,7 @@ export function initMomentumCollisionsApp({ initAuroraSidebar, toggleColorMode }
     QUICK_SCENARIOS.forEach((sc) => {
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.className = 'mc-preset-btn';
+      btn.className = 'pl-preset-btn';
       const strong = document.createElement('strong');
       strong.textContent = sc.titleTh;
       const small = document.createElement('small');
@@ -787,7 +839,7 @@ export function initMomentumCollisionsApp({ initAuroraSidebar, toggleColorMode }
     }
     const next = Boolean(active) && window.innerWidth >= 1100;
     state.splitActive = next;
-    document.body.classList.toggle('mc-split-active', next);
+    document.body.classList.toggle('pl-split-active', next);
     splitBtn?.setAttribute('aria-pressed', String(next));
     splitBtn?.classList.toggle('is-active', next);
     if (next) {
@@ -847,7 +899,8 @@ export function initMomentumCollisionsApp({ initAuroraSidebar, toggleColorMode }
         bulletMassKg: state.bulletMassG / 1000,
         blockMassKg: state.blockMassKg,
         bulletSpeedMs: state.bulletSpeedMs,
-        ropeLengthM: state.pendulumLenM
+        ropeLengthM: state.pendulumLenM,
+        g: state.g
       });
       state.simTime4 = (state.simTime4 + dt * 0.85) % (ev.cyclePeriodSec || 3.2);
     }
@@ -863,6 +916,8 @@ export function initMomentumCollisionsApp({ initAuroraSidebar, toggleColorMode }
   function setPlaying(play) {
     state.playing = Boolean(play);
     playBtn?.classList.toggle('is-playing', state.playing);
+    playBtn?.setAttribute('aria-pressed', String(state.playing));
+    playBtn?.setAttribute('aria-label', state.playing ? 'หยุดชั่วคราว' : 'เล่นการจำลอง');
     if (state.playing && !rafId) {
       lastTs = 0;
       rafId = requestAnimationFrame(stepAnimation);
@@ -881,15 +936,15 @@ export function initMomentumCollisionsApp({ initAuroraSidebar, toggleColorMode }
   });
 
   // Bind Sidebar Sub-tabs
-  document.querySelectorAll('.mc-sb-tab').forEach((btn) => {
+  document.querySelectorAll('.pl-sb-tab').forEach((btn) => {
     btn.addEventListener('click', () => {
       const target = btn.getAttribute('data-sb-tab');
-      document.querySelectorAll('.mc-sb-tab').forEach((b) => {
+      document.querySelectorAll('.pl-sb-tab').forEach((b) => {
         const active = b === btn;
         b.classList.toggle('is-active', active);
         b.setAttribute('aria-selected', String(active));
       });
-      document.querySelectorAll('.mc-sb-pane').forEach((p) => {
+      document.querySelectorAll('.pl-sb-pane').forEach((p) => {
         p.hidden = p.getAttribute('data-sb-pane') !== target;
       });
     });
@@ -1010,7 +1065,7 @@ export function initMomentumCollisionsApp({ initAuroraSidebar, toggleColorMode }
   });
 
   // Live Expandable Mini-Chart controls
-  document.querySelectorAll('.mc-mini-tab').forEach((tab) => {
+  document.querySelectorAll('.pl-mini-tab').forEach((tab) => {
     tab.addEventListener('click', () => {
       miniView = tab.getAttribute('data-mini-view') || 'bars';
       syncMiniChartUi();
@@ -1041,25 +1096,6 @@ export function initMomentumCollisionsApp({ initAuroraSidebar, toggleColorMode }
   fbdBtn?.addEventListener('click', () => setFbd(!state.showFBD));
   document.getElementById('chkShowFbd')?.addEventListener('change', (e) => setFbd(e.target.checked));
   document.getElementById('popShowFbd')?.addEventListener('change', (e) => setFbd(e.target.checked));
-
-  exportPngBtn?.addEventListener('click', () => {
-    const off = document.createElement('canvas');
-    off.width = 1600;
-    off.height = 900;
-    const octx = off.getContext('2d');
-    octx.setTransform(2, 0, 0, 2, 0, 0);
-    // ALWAYS export with print-ready dark ink on transparent background (pure white halo)!
-    renderModeDiagram2D(octx, { x: 0, y: 0, w: 800, h: 450 }, state, {
-      isDark: false,
-      transparentBg: true
-    });
-    const sv = getActiveParamSubview(state);
-    const dataUrl = off.toDataURL('image/png');
-    const link = document.createElement('a');
-    link.download = `momentum-diagram-${sv}.png`;
-    link.href = dataUrl;
-    link.click();
-  });
 
   miniCollapseBtn?.addEventListener('click', () => {
     const sv = getActiveParamSubview(state);
@@ -1143,7 +1179,7 @@ export function initMomentumCollisionsApp({ initAuroraSidebar, toggleColorMode }
 
   // Onboarding tip
   try {
-    if (tipEl && localStorage.getItem(TIP_KEY) !== '1' && window.innerWidth >= 1100) {
+    if (tipEl && !isEmbed && state.viewMode !== 'compare' && localStorage.getItem(TIP_KEY) !== '1' && window.innerWidth >= 1100) {
       tipEl.hidden = false;
     }
   } catch { /* ignore */ }
@@ -1155,7 +1191,6 @@ export function initMomentumCollisionsApp({ initAuroraSidebar, toggleColorMode }
   const inRect = (ptX, ptY, r) => Boolean(r && ptX >= r.x && ptX <= r.x + r.w && ptY >= r.y && ptY <= r.y + r.h);
 
   // Natural 1:1 Turntable Drag + Mode 1B F-t Scrubber + Mode 3A Aim Handle (3D/Diagram pane-scoped!)
-  let dragMode = null; // 'orbit' | 'scrub' | 'aim'
   let lastX = 0;
   let lastY = 0;
   canvas?.addEventListener('pointerdown', (e) => {
@@ -1163,25 +1198,28 @@ export function initMomentumCollisionsApp({ initAuroraSidebar, toggleColorMode }
     const r = canvas.getBoundingClientRect();
     const px = e.clientX - r.left;
     const py = e.clientY - r.top;
+    const useDiagramScrub = state.viewMode !== '3d' || fellBackToDiagram;
 
     const scrubRect = state.activeMode === 'mode1' && state.mode1SubView === '1B'
-      ? (state.viewMode === '3d' ? getLastImpulseScrubberRect() : diagramScrubberRect)
+      ? (useDiagramScrub ? diagramScrubberRect : getLastImpulseScrubberRect())
       : null;
     if (inRect(px, py, scrubRect)) {
       dragMode = 'scrub';
       setPlaying(false);
+      syncTouchPolicy();
       applyScrubAt(px, scrubRect);
     } else if (state.activeMode === 'mode3' && state.mode3SubView === '3A') {
-      const aim3d = state.viewMode !== 'diagram' ? getLastBilliardAimHandle() : null;
-      const aim2d = state.viewMode !== '3d' ? getLastDiagramAimHandle() : null;
+      const aim3d = state.viewMode !== 'diagram' && !fellBackToDiagram ? getLastBilliardAimHandle() : null;
+      const aim2d = state.viewMode !== '3d' || fellBackToDiagram ? getLastDiagramAimHandle() : null;
       if ((aim3d && Math.hypot(px - aim3d.sx, py - aim3d.sy) < 28) || (aim2d && Math.hypot(px - aim2d.sx, py - aim2d.sy) < 28)) {
         dragMode = 'aim';
-      } else if (inRect(px, py, last3dPaneRect)) {
+        syncTouchPolicy();
+      } else if (inRect(px, py, last3dPaneRect) && sharedControls?.isTouchOrbitAllowed?.()) {
         dragMode = 'orbit';
       } else {
         dragMode = null;
       }
-    } else if (inRect(px, py, last3dPaneRect)) {
+    } else if (inRect(px, py, last3dPaneRect) && sharedControls?.isTouchOrbitAllowed?.()) {
       dragMode = 'orbit';
     } else {
       dragMode = null;
@@ -1199,7 +1237,8 @@ export function initMomentumCollisionsApp({ initAuroraSidebar, toggleColorMode }
       massKg: state.massKg,
       uMs: state.uMs,
       restitution: state.restitution,
-      deltaTSec: state.deltaTSec
+      deltaTSec: state.deltaTSec,
+      g: state.g
     });
     const localFrac = Math.max(0, Math.min(1, targetTau / Math.max(0.01, state.deltaTSec)));
     state.impulseProgress = tl.tStartImpact + localFrac * tl.impactSpan;
@@ -1219,7 +1258,7 @@ export function initMomentumCollisionsApp({ initAuroraSidebar, toggleColorMode }
     }
     if (dragMode === 'scrub') {
       const r = canvas.getBoundingClientRect();
-      const scrubRect = state.viewMode === '3d' ? getLastImpulseScrubberRect() : diagramScrubberRect;
+      const scrubRect = (state.viewMode !== '3d' || fellBackToDiagram) ? diagramScrubberRect : getLastImpulseScrubberRect();
       if (scrubRect) applyScrubAt(e.clientX - r.left, scrubRect);
     } else if (dragMode === 'aim') {
       state.bRatio = Math.max(-0.92, Math.min(0.92, state.bRatio + dy * 0.008));
@@ -1233,11 +1272,15 @@ export function initMomentumCollisionsApp({ initAuroraSidebar, toggleColorMode }
       drawCurrent();
     }
   });
-  const endDrag = () => { dragMode = null; };
+  const endDrag = () => {
+    if (!dragMode) return;
+    dragMode = null;
+    syncTouchPolicy();
+  };
   canvas?.addEventListener('pointerup', endDrag);
   canvas?.addEventListener('pointercancel', endDrag);
   canvas?.addEventListener('wheel', (e) => {
-    if (!canvas || !last3dPaneRect) return;
+    if (!canvas || !last3dPaneRect || !sharedControls?.isTouchOrbitAllowed?.()) return;
     const r = canvas.getBoundingClientRect();
     if (!inRect(e.clientX - r.left, e.clientY - r.top, last3dPaneRect)) return;
     e.preventDefault();
@@ -1246,26 +1289,34 @@ export function initMomentumCollisionsApp({ initAuroraSidebar, toggleColorMode }
     drawCurrent();
   }, { passive: false });
 
-  window.addEventListener('resize', () => {
-    invalidateMetrics();
-    renderQuickControls();
-    syncMechToggleBtn();
-    drawCurrent();
+  sharedControls = attachSharedLabControls({
+    labSlug: 'momentum-collisions',
+    standaloneUrl: 'https://golftaweerak.github.io/momentum-collisions/',
+    state,
+    bridgeSchema: MC_BRIDGE_SCHEMA,
+    isEmbed,
+    ids: {
+      exportPngBtn: 'btnExportDiagramPng',
+      copyQuizBtn: 'btnCopyQuizLink',
+      embedOpenBtn: 'mcEmbedOpenBtn',
+      touchOrbitBtn: 'mcTouchOrbitBtn'
+    },
+    getActiveSubView: getActiveParamSubview,
+    renderDiagram2D: renderModeDiagram2D,
+    setPlaying,
+    syncViewModeUi,
+    syncGravityUi,
+    syncTouchPolicy,
+    updateHud: updateHudAndReadouts,
+    drawCurrent,
+    invalidateMetrics,
+    onResize: () => {
+      renderQuickControls();
+      syncMechToggleBtn();
+    },
+    syncThemeMetaFn: syncThemeMeta,
+    dispose3D: disposeMomentumLab3D
   });
-
-  document.addEventListener('visibilitychange', () => {
-    if (document.hidden && state.playing) setPlaying(false);
-  });
-
-  window.addEventListener('pagehide', () => {
-    if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
-    disposeMomentumLab3D();
-  });
-
-  // Register Offline Service Worker
-  if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
-    navigator.serviceWorker.register('./sw.js').catch(() => {});
-  }
 
   // 100% Offline-First Textbook Math Hydration (zero CDN, synchronous)
   renderOfflineStaticMath(document);
@@ -1278,8 +1329,10 @@ export function initMomentumCollisionsApp({ initAuroraSidebar, toggleColorMode }
   syncSidebarParamGroups();
   renderSubViewBar();
   renderQuickControls();
+  syncGravityUi();
   syncViewModeUi();
   syncMiniChartUi();
   updateHudAndReadouts();
   drawCurrent();
+  sharedControls.notifyReady(getActiveParamSubview(state));
 }

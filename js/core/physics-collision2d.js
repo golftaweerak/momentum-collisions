@@ -191,13 +191,16 @@ export function evaluateCollision2DAt(tSec, params = {}) {
   };
 }
 
+import { G_DEFAULT, normalizeGravity } from '../../share/realworld/physics-solvers.js?v=10';
+
 export function solveNewtonsCradle({
   totalBalls = 5,
   liftCount = 2,
   releaseAngleDeg = 32,
   ropeLengthM = 1.0,
   ballMassKg = 0.25,
-  mode = 'real'
+  mode = 'real',
+  g = G_DEFAULT
 } = {}) {
   const N = Math.max(3, Math.min(7, Math.round(totalBalls)));
   const k = Math.max(1, Math.min(N - 1, Math.round(liftCount)));
@@ -205,10 +208,10 @@ export function solveNewtonsCradle({
   const rad = (deg * Math.PI) / 180;
   const L = clampNum(ropeLengthM, 0.5, 2.0);
   const m = clampNum(ballMassKg, 0.1, 2.0);
-  const g = 9.81;
+  const effG = normalizeGravity(g, G_DEFAULT);
 
   const hDrop = L * (1 - Math.cos(rad));
-  const vImpact = Math.sqrt(2 * g * hDrop);
+  const vImpact = Math.sqrt(2 * effG * hDrop);
   const pIn = k * m * vImpact;
   const ekIn = 0.5 * (k * m) * vImpact * vImpact;
 
@@ -231,7 +234,7 @@ export function solveNewtonsCradle({
   const pOut = outCount * m * vOut;
   const ekOut = 0.5 * (outCount * m) * vOut * vOut;
   const ekRatioPct = ekIn > 1e-9 ? (ekOut / ekIn) * 100 : 100;
-  const hOut = (vOut * vOut) / (2 * g);
+  const hOut = (vOut * vOut) / (2 * effG);
   const outAngleRad = Math.acos(clampNum(1 - hOut / L, -1, 1));
   const outAngleDeg = (outAngleRad * 180) / Math.PI;
   const visualOutAngleRad = Math.min(outAngleRad, (56 * Math.PI) / 180);
@@ -247,6 +250,7 @@ export function solveNewtonsCradle({
     outAngleDeg,
     ropeLengthM: L,
     ballMassKg: m,
+    g: effG,
     vImpact,
     vOut,
     pIn,
@@ -262,7 +266,7 @@ export function solveNewtonsCradle({
 export function evaluateNewtonsCradleAt(tSec, params = {}) {
   const sol = solveNewtonsCradle(params);
   const N = sol.totalBalls;
-  const omega = Math.sqrt(9.81 / sol.ropeLengthM);
+  const omega = Math.sqrt(sol.g / sol.ropeLengthM);
   const T = (2 * Math.PI) / omega;
   const halfT = T * 0.5;
   const t = Math.max(0, Number(tSec) || 0);
