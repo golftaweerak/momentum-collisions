@@ -275,18 +275,25 @@ export function renderOfflineStaticMath(root = (typeof document !== 'undefined' 
 // =========================================================================
 // CANVAS MATH TYPOGRAPHY (ITALIC SERIF + LOWERED SUBSCRIPTS)
 // =========================================================================
-const CANVAS_MATH_RE = /\b(F_max|F_avg|h_max|v_out|E_loss|E_k|E_p|Ek|Ep|v_1|v_2|u_1|u_2|p_1|p_2|m_1|m_2|v1|v2|u1|u2|p1|p2|m1|m2|dt)\b|(?<![A-Za-z·/])([mMVLRbeuvphQtF])(?=\s*[=·(+\-−×]|$|\s)(?!\s*\/s)/g;
+const CANVAS_MATH_RE = /\b(F_max|Fmax|F_avg|Favg|h_max|hmax|v_out|E_loss|E_k|E_p|Ek|Ep|F12|F21|N1|N2|m1g|m2g|v_1|v_2|u_1|u_2|p_1|p_2|m_1|m_2|v1|v2|u1|u2|p1|p2|m1|m2|dt)\b|(?<![A-Za-z·/])([mMVLRbeuvphQtFNTg])(?=\s*[=·(+\-−×]|$|\s)(?!\s*\/s)/g;
 
 const SUB_MAP = {
   F_max: ['F', 'max'],
+  Fmax: ['F', 'max'],
   F_avg: ['F', 'avg'],
+  Favg: ['F', 'avg'],
   h_max: ['h', 'max'],
+  hmax: ['h', 'max'],
   v_out: ['v', 'out'],
   E_loss: ['E', 'loss'],
   E_k: ['E', 'k'],
   E_p: ['E', 'p'],
   Ek: ['E', 'k'],
   Ep: ['E', 'p'],
+  F12: ['F', '12'],
+  F21: ['F', '21'],
+  N1: ['N', '1'],
+  N2: ['N', '2'],
   v_1: ['v', '1'],
   v_2: ['v', '2'],
   u_1: ['u', '1'],
@@ -316,7 +323,13 @@ export function tokenizeCanvasMath(input) {
       tokens.push({ kind: 'text', value: src.slice(lastIdx, idx) });
     }
     const sym = m[1] || m[2];
-    if (Object.prototype.hasOwnProperty.call(SUB_MAP, sym)) {
+    if (sym === 'm1g' || sym === 'm2g') {
+      tokens.push(
+        { kind: 'var', value: 'm' },
+        { kind: 'sub', value: sym[1] },
+        { kind: 'var', value: 'g' }
+      );
+    } else if (Object.prototype.hasOwnProperty.call(SUB_MAP, sym)) {
       const [base, sub] = SUB_MAP[sym];
       tokens.push({ kind: 'var', value: base }, { kind: 'sub', value: sub });
     } else if (sym === 'dt') {

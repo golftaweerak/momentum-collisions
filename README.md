@@ -1,6 +1,6 @@
 # โมเมนตัมและการชน 3 มิติ (Momentum & Collisions 3D Lab)
 
-ห้องปฏิบัติการจำลองฟิสิกส์ 3 มิติแบบออฟไลน์ (Zero-Build Static ES Modules + Progressive Web App) ตามหลักสูตร สสวท. ม.4 เล่ม 2 บทที่ 6 และ สอวน. ฟิสิกส์
+ห้องปฏิบัติการจำลองฟิสิกส์ 3 มิติแบบออฟไลน์ (Zero-Build Static ES Modules + Progressive Web App)
 
 **เปิดใช้งานออนไลน์:** https://golftaweerak.github.io/momentum-collisions/
 

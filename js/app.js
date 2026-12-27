@@ -5,21 +5,23 @@
  * Mode 3A aim-line drag, 8 Missions, 10 Scenarios, Split 50:50 & Offline PWA.
  */
 
-import { WALL_PRESETS, computeImpulseSummary, evaluateImpulseTimeline } from './core/physics-impulse.js?v=8';
-import { PRESETS_1D, solveCollision1D, evaluateAirTrackAt, solveExplosion1D } from './core/physics-collision1d.js?v=8';
-import { solveCollision2D, evaluateCollision2DAt, solveNewtonsCradle } from './core/physics-collision2d.js?v=8';
-import { solveBallisticPendulum, evaluateBallisticAt } from './core/physics-ballistic.js?v=8';
-import { QUICK_SCENARIOS, getActiveParamSubview, computeDynamicMechanismSummary } from './core/scenarios.js?v=8';
-import { LAB_MISSIONS, evaluateMission } from './core/missions.js?v=8';
-import { renderOfflineStaticMath, renderOfflineMixedHtml, renderOfflineTexToHtml } from './core/math-render.js?v=8';
-import { drawStaticBackdrop, getDefaultLayerVisibility } from './render/backdrop.js?v=8';
-import { renderMode1Impulse, getLastImpulseScrubberRect } from './render/mode1-impulse.js?v=8';
-import { renderMode2Collision1D } from './render/mode2-collision1d.js?v=8';
-import { renderMode3Collision2D, getLastBilliardAimHandle } from './render/mode3-collision2d.js?v=8';
-import { renderMode4Ballistic } from './render/mode4-ballistic.js?v=8';
-import { renderLiveCharts } from './render/charts.js?v=8';
-import { renderMiniChart } from './render/mini-chart.js?v=8';
-import { disposeMomentumLab3D } from './render/pbr-lab-engine.js?v=8';
+import { WALL_PRESETS, computeImpulseSummary, evaluateImpulseTimeline } from './core/physics-impulse.js?v=11';
+import { PRESETS_1D, solveCollision1D, evaluateAirTrackAt, solveExplosion1D } from './core/physics-collision1d.js?v=11';
+import { solveCollision2D, evaluateCollision2DAt, solveNewtonsCradle } from './core/physics-collision2d.js?v=11';
+import { solveBallisticPendulum, evaluateBallisticAt } from './core/physics-ballistic.js?v=11';
+import { QUICK_SCENARIOS, getActiveParamSubview, computeDynamicMechanismSummary } from './core/scenarios.js?v=11';
+import { LAB_MISSIONS, evaluateMission } from './core/missions.js?v=11';
+import { renderOfflineStaticMath, renderOfflineMixedHtml, renderOfflineTexToHtml } from './core/math-render.js?v=11';
+import { drawStaticBackdrop, getDefaultLayerVisibility } from './render/backdrop.js?v=11';
+import { renderMode1Impulse, getLastImpulseScrubberRect, drawImpulseForceGraph } from './render/mode1-impulse.js?v=11';
+import { renderMode2Collision1D } from './render/mode2-collision1d.js?v=11';
+import { renderMode3Collision2D, getLastBilliardAimHandle } from './render/mode3-collision2d.js?v=11';
+import { renderMode4Ballistic, drawBallisticDiagnosticPanel } from './render/mode4-ballistic.js?v=11';
+import { renderModeDiagram2D, getLastDiagramAimHandle } from './render/diagram-2d.js?v=11';
+import { renderLiveCharts } from './render/charts.js?v=11';
+import { renderMiniChart } from './render/mini-chart.js?v=11';
+import { disposeMomentumLab3D } from './render/pbr-lab-engine.js?v=11';
+import { drawCleanLabel, getCleanLabelColors } from '../share/canvas-labels.js?v=10';
 
 const TIP_KEY = 'mc_tip_dismissed_v1';
 const MISSIONS_DONE_KEY = 'mc_missions_done_v1';
@@ -82,6 +84,8 @@ const DEFAULT_STATE = {
   playing: false,
   speedIdx: 2,
   splitActive: false,
+  viewMode: '3d', // '3d' | 'diagram' | 'compare'
+  showFBD: false,
   layers: {
     showVelocityVec: true,
     showMomentumVec: true,
@@ -159,24 +163,51 @@ export function initMomentumCollisionsApp({ initAuroraSidebar, toggleColorMode }
   const miniCard = document.getElementById('mcMiniChartCard');
   const miniCanvas = document.getElementById('mcMiniChartCanvas');
   const miniCollapseBtn = document.getElementById('mcMiniCollapseBtn');
-  const miniExpandBtn = document.getElementById('mcMiniExpandBtn');
+  const fbdBtn = document.getElementById('mcFbdBtn');
+  const exportPngBtn = document.getElementById('btnExportDiagramPng');
   const chartsParamSwitch = document.getElementById('mcChartsParamSwitch');
 
   let quickBarOpen = false;
   let miniView = 'bars';
   let miniCollapsed = window.innerWidth < 1100;
   let chartsParamGroup = '1';
+  let diagramScrubberRect = null;
+  let last3dPaneRect = null;
+  let lastFormulaTex = null;
+  let lastBodyKey = null;
+  let lastHudSyncTs = 0;
   let metrics = { width: 0, height: 0, dpr: 1, topSafe: 54, bottomSafe: 64 };
   const invalidateMetrics = () => { metrics.width = 0; };
+
+  function syncViewModeUi() {
+    document.querySelectorAll('[data-view-mode]').forEach((b) => {
+      const act = b.getAttribute('data-view-mode') === state.viewMode;
+      b.classList.toggle('is-active', act);
+      b.setAttribute('aria-pressed', String(act));
+    });
+    if (fbdBtn) {
+      fbdBtn.classList.toggle('is-active', Boolean(state.showFBD));
+      fbdBtn.setAttribute('aria-pressed', String(Boolean(state.showFBD)));
+    }
+    const cFbd = document.getElementById('chkShowFbd');
+    const pFbd = document.getElementById('popShowFbd');
+    if (cFbd) cFbd.checked = Boolean(state.showFBD);
+    if (pFbd) pFbd.checked = Boolean(state.showFBD);
+    if (exportPngBtn) exportPngBtn.hidden = state.viewMode === '3d';
+  }
 
   function syncMiniChartUi() {
     if (!miniCard) return;
     const sv = getActiveParamSubview(state);
     const hasDedicatedBottomChart = sv === '1B' || sv === '4B';
-    const hideCard = state.activeMode === 'charts' || state.splitActive;
+    const hideCard = state.activeMode === 'charts';
     miniCard.hidden = hideCard;
-    const effCollapsed = miniCollapsed || hasDedicatedBottomChart;
+    const effCollapsed = miniCollapsed || hasDedicatedBottomChart || state.splitActive;
     miniCard.classList.toggle('is-collapsed', effCollapsed);
+    if (splitBtn) {
+      splitBtn.textContent = state.splitActive ? 'ย่อ' : 'ขยาย';
+      splitBtn.setAttribute('aria-pressed', String(state.splitActive));
+    }
     if (miniCollapseBtn) {
       miniCollapseBtn.textContent = effCollapsed ? 'กราฟ' : 'พับ';
       miniCollapseBtn.setAttribute('aria-expanded', String(!effCollapsed));
@@ -224,17 +255,16 @@ export function initMomentumCollisionsApp({ initAuroraSidebar, toggleColorMode }
 
   function ensureMetrics() {
     if (!canvas) return metrics;
+    if (metrics.width > 0 && metrics.height > 0) return metrics;
     const r = canvas.getBoundingClientRect();
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const w = Math.max(1, Math.round(r.width));
     const h = Math.max(1, Math.round(r.height));
-    if (metrics.width !== w || metrics.height !== h || metrics.dpr !== dpr) {
-      metrics.width = w;
-      metrics.height = h;
-      metrics.dpr = dpr;
-      canvas.width = Math.round(w * dpr);
-      canvas.height = Math.round(h * dpr);
-    }
+    metrics.width = w;
+    metrics.height = h;
+    metrics.dpr = dpr;
+    canvas.width = Math.round(w * dpr);
+    canvas.height = Math.round(h * dpr);
     const topEl = document.querySelector('.mc-stage-top');
     const topH = topEl ? Math.round(topEl.getBoundingClientRect().height + 14) : 54;
     metrics.topSafe = Math.max(48, topH);
@@ -253,6 +283,7 @@ export function initMomentumCollisionsApp({ initAuroraSidebar, toggleColorMode }
     const m = ensureMetrics();
     ctx.setTransform(m.dpr, 0, 0, m.dpr, 0, 0);
     const isDark = isDarkMode();
+    const pal = getCleanLabelColors(isDark);
     drawStaticBackdrop(ctx, m.width, m.height, isDark);
 
     const rect = {
@@ -262,11 +293,113 @@ export function initMomentumCollisionsApp({ initAuroraSidebar, toggleColorMode }
       h: Math.max(120, m.height - m.topSafe - m.bottomSafe)
     };
 
-    const cam = currentCam();
-    if (state.activeMode === 'mode1') renderMode1Impulse(ctx, rect, state, cam, { isDark });
-    else if (state.activeMode === 'mode2') renderMode2Collision1D(ctx, rect, state, cam, { isDark });
-    else if (state.activeMode === 'mode3') renderMode3Collision2D(ctx, rect, state, cam, { isDark });
-    else if (state.activeMode === 'mode4') renderMode4Ballistic(ctx, rect, state, cam, { isDark });
+    const render3DInto = (targetRect, opts = {}) => {
+      const cam = currentCam();
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(targetRect.x, targetRect.y, targetRect.w, targetRect.h);
+      ctx.clip();
+      if (state.activeMode === 'mode1') renderMode1Impulse(ctx, targetRect, state, cam, { isDark, ...opts });
+      else if (state.activeMode === 'mode2') renderMode2Collision1D(ctx, targetRect, state, cam, { isDark, ...opts });
+      else if (state.activeMode === 'mode3') renderMode3Collision2D(ctx, targetRect, state, cam, { isDark, ...opts });
+      else if (state.activeMode === 'mode4') renderMode4Ballistic(ctx, targetRect, state, cam, { isDark, ...opts });
+      ctx.restore();
+    };
+
+    diagramScrubberRect = null;
+    last3dPaneRect = null;
+
+    if (state.viewMode === 'diagram') {
+      renderModeDiagram2D(ctx, rect, state, {
+        isDark,
+        compact: rect.w < 540,
+        setScrubber: (sr) => { diagramScrubberRect = sr; }
+      });
+    } else if (state.viewMode === 'compare') {
+      const sv = getActiveParamSubview(state);
+      const isShared1B = sv === '1B';
+      const isShared4B = sv === '4B';
+      const bottomPanelH = isShared1B
+        ? Math.min(148, Math.max(96, Math.round(rect.h * 0.28)))
+        : (isShared4B ? 82 : 0);
+      const panesRect = bottomPanelH > 0
+        ? { x: rect.x, y: rect.y, w: rect.w, h: Math.max(120, rect.h - bottomPanelH - 8) }
+        : rect;
+      const sideBySide = panesRect.w >= 768;
+      const r3d = sideBySide
+        ? { x: panesRect.x, y: panesRect.y, w: Math.floor(panesRect.w * 0.5), h: panesRect.h }
+        : { x: panesRect.x, y: panesRect.y, w: panesRect.w, h: Math.floor(panesRect.h * 0.5) };
+      const rDiag = sideBySide
+        ? { x: panesRect.x + Math.floor(panesRect.w * 0.5), y: panesRect.y, w: Math.ceil(panesRect.w * 0.5), h: panesRect.h }
+        : { x: panesRect.x, y: panesRect.y + Math.floor(panesRect.h * 0.5), w: panesRect.w, h: Math.ceil(panesRect.h * 0.5) };
+      last3dPaneRect = r3d;
+
+      render3DInto(r3d, { hideBottomPanel: isShared1B || isShared4B, compact: true });
+      renderModeDiagram2D(ctx, rDiag, state, {
+        isDark,
+        compact: true,
+        hideBottomPanel: isShared1B || isShared4B,
+        hideHeader: true
+      });
+
+      ctx.save();
+      ctx.strokeStyle = isDark ? 'rgba(148, 163, 184, 0.36)' : 'rgba(15, 23, 42, 0.24)';
+      ctx.lineWidth = 1.25;
+      ctx.beginPath();
+      if (sideBySide) {
+        ctx.moveTo(rDiag.x, panesRect.y); ctx.lineTo(rDiag.x, panesRect.y + panesRect.h);
+      } else {
+        ctx.moveTo(panesRect.x, rDiag.y); ctx.lineTo(panesRect.x + panesRect.w, rDiag.y);
+      }
+      ctx.stroke();
+      ctx.restore();
+
+      // Bottom-right corner badges with >= 14px breathing room from divider/edges
+      drawCleanLabel(ctx, '3 มิติ', r3d.x + r3d.w - 14, r3d.y + r3d.h - 14, r3d, {
+        isDark, align: 'right', tier: 'secondary', fontSize: 10.5, weight: '700', palette: pal
+      });
+      drawCleanLabel(ctx, 'Diagram', rDiag.x + rDiag.w - 14, rDiag.y + rDiag.h - 14, rDiag, {
+        isDark, align: 'right', tier: 'secondary', fontSize: 10.5, weight: '700', palette: pal
+      });
+
+      // Shared full-width bottom strip for 1B F-t scrubber or 4B conservation bars
+      if (isShared1B) {
+        const preset = WALL_PRESETS[state.wallType === 'crumple' ? 'crumple' : 'concrete'];
+        const params = {
+          wallType: preset.id,
+          massKg: state.massKg ?? 1000,
+          uMs: state.uMs ?? 15,
+          restitution: state.restitution ?? preset.restitution,
+          deltaTSec: state.deltaTSec ?? preset.deltaTSec,
+          maxDeformM: preset.maxDeformM,
+          dangerThresholdN: preset.dangerThresholdN
+        };
+        const simData = evaluateImpulseTimeline(state.impulseProgress ?? 0, params);
+        diagramScrubberRect = drawImpulseForceGraph(
+          ctx,
+          { x: rect.x + 56, y: panesRect.y + panesRect.h + 12, w: Math.max(140, rect.w - 84), h: Math.max(60, bottomPanelH - 36) },
+          params,
+          simData,
+          { isDark, pal, compact: rect.w < 540 }
+        );
+      } else if (isShared4B) {
+        const sim4 = evaluateBallisticAt(state.simTime4 ?? 0, {
+          bulletMassKg: (state.bulletMassG ?? 20) / 1000,
+          blockMassKg: state.blockMassKg ?? 1.98,
+          bulletSpeedMs: state.bulletSpeedMs ?? 300,
+          ropeLengthM: state.pendulumLenM ?? 1.5
+        });
+        drawBallisticDiagnosticPanel(
+          ctx,
+          { x: rect.x + 20, y: panesRect.y + panesRect.h + 6, w: Math.max(180, rect.w - 40), h: bottomPanelH - 8 },
+          sim4,
+          { isDark, pal, compact: rect.w < 540 }
+        );
+      }
+    } else {
+      last3dPaneRect = rect;
+      render3DInto(rect);
+    }
 
     if (state.splitActive && panelCharts && !panelCharts.hidden) {
       renderLiveCharts(state, isDark);
@@ -301,11 +434,13 @@ export function initMomentumCollisionsApp({ initAuroraSidebar, toggleColorMode }
         syncSidebarParamGroups();
         renderSubViewBar();
         renderQuickControls();
+        invalidateMetrics();
         updateHudAndReadouts();
         drawCurrent();
       });
       bar.appendChild(btn);
     });
+    invalidateMetrics();
   }
 
   function syncSidebarParamGroups() {
@@ -501,16 +636,25 @@ export function initMomentumCollisionsApp({ initAuroraSidebar, toggleColorMode }
     const bodyEl = document.getElementById('mcMechBody');
     if (titleEl) titleEl.textContent = sum.titleTh;
     if (formulaEl) {
-      if (sum.formulaTex) {
-        formulaEl.innerHTML = renderOfflineTexToHtml(sum.formulaTex, false);
-        formulaEl.hidden = false;
-      } else {
-        formulaEl.textContent = '';
-        formulaEl.hidden = true;
+      const fTex = sum.formulaTex || '';
+      if (fTex !== lastFormulaTex) {
+        lastFormulaTex = fTex;
+        if (fTex) {
+          formulaEl.innerHTML = renderOfflineTexToHtml(fTex, false);
+          formulaEl.hidden = false;
+        } else {
+          formulaEl.textContent = '';
+          formulaEl.hidden = true;
+        }
       }
     }
     if (bodyEl) {
-      bodyEl.innerHTML = sum.bodyTex ? renderOfflineMixedHtml(sum.bodyTex) : sum.bodyTh;
+      const bKey = sum.bodyTex || sum.bodyTh || '';
+      if (bKey !== lastBodyKey) {
+        lastBodyKey = bKey;
+        if (sum.bodyTex) bodyEl.innerHTML = renderOfflineMixedHtml(sum.bodyTex);
+        else bodyEl.textContent = sum.bodyTh || '';
+      }
     }
     syncMechToggleBtn();
 
@@ -518,7 +662,7 @@ export function initMomentumCollisionsApp({ initAuroraSidebar, toggleColorMode }
       const sv = getActiveParamSubview(state);
       if (sv === '1A' || sv === '1B') {
         const tl = evaluateImpulseTimeline(state.impulseProgress ?? 0, { wallType: state.wallType, massKg: state.massKg, uMs: state.uMs, restitution: state.restitution, deltaTSec: state.deltaTSec });
-        const fShow = tl.phase === 'impact' ? `F(t) ${(tl.forceMag / 1000).toFixed(0)}` : `F_max ${(tl.summary.fMaxMag / 1000).toFixed(0)}`;
+        const fShow = tl.phase === 'impact' ? `F(t) ${(tl.forceMag / 1000).toFixed(0)}` : `Fmax ${(tl.summary.fMaxMag / 1000).toFixed(0)}`;
         dockStatus.textContent = `Δt ${tl.summary.deltaTSec.toFixed(2)} s • ${fShow} kN`;
       } else if (sv === '2A') {
         const s = solveCollision1D({ m1: state.m1, m2: state.m2, u1: state.u1, u2: state.u2, e: state.restitution1d });
@@ -637,7 +781,11 @@ export function initMomentumCollisionsApp({ initAuroraSidebar, toggleColorMode }
   }
 
   function setSplitMode(active) {
-    const next = Boolean(active) && window.innerWidth >= 1024;
+    if (active && window.innerWidth < 1100) {
+      switchMode('charts');
+      return;
+    }
+    const next = Boolean(active) && window.innerWidth >= 1100;
     state.splitActive = next;
     document.body.classList.toggle('mc-split-active', next);
     splitBtn?.setAttribute('aria-pressed', String(next));
@@ -656,8 +804,8 @@ export function initMomentumCollisionsApp({ initAuroraSidebar, toggleColorMode }
     drawCurrent();
   }
 
-  // Auto-exit Split 50:50 on narrow viewports (< 1024px)
-  const splitMq = window.matchMedia('(max-width: 1023px)');
+  // Auto-exit Split 50:50 on narrow viewports (< 1100px)
+  const splitMq = window.matchMedia('(max-width: 1099px)');
   splitMq.addEventListener?.('change', (e) => {
     if (e.matches && state.splitActive) setSplitMode(false);
   });
@@ -705,7 +853,10 @@ export function initMomentumCollisionsApp({ initAuroraSidebar, toggleColorMode }
     }
 
     drawCurrent();
-    updateHudAndReadouts();
+    if (!lastHudSyncTs || ts - lastHudSyncTs >= 80) {
+      lastHudSyncTs = ts;
+      updateHudAndReadouts();
+    }
     rafId = requestAnimationFrame(stepAnimation);
   }
 
@@ -866,6 +1017,50 @@ export function initMomentumCollisionsApp({ initAuroraSidebar, toggleColorMode }
       drawCurrent();
     });
   });
+  // View Mode Switcher (3D | Diagram | Compare), FBD Toggle & Print-Ready 2x Transparent Diagram PNG Export
+  document.querySelectorAll('[data-view-mode]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const next = btn.getAttribute('data-view-mode') || '3d';
+      state.viewMode = next;
+      if (next === 'compare') {
+        miniCollapsed = true;
+        if (tipEl) tipEl.hidden = true;
+        if (state.layers.showMechBar) setMechBarVisible(false);
+      }
+      syncViewModeUi();
+      syncMiniChartUi();
+      invalidateMetrics();
+      drawCurrent();
+    });
+  });
+  const setFbd = (val) => {
+    state.showFBD = Boolean(val);
+    syncViewModeUi();
+    drawCurrent();
+  };
+  fbdBtn?.addEventListener('click', () => setFbd(!state.showFBD));
+  document.getElementById('chkShowFbd')?.addEventListener('change', (e) => setFbd(e.target.checked));
+  document.getElementById('popShowFbd')?.addEventListener('change', (e) => setFbd(e.target.checked));
+
+  exportPngBtn?.addEventListener('click', () => {
+    const off = document.createElement('canvas');
+    off.width = 1600;
+    off.height = 900;
+    const octx = off.getContext('2d');
+    octx.setTransform(2, 0, 0, 2, 0, 0);
+    // ALWAYS export with print-ready dark ink on transparent background (pure white halo)!
+    renderModeDiagram2D(octx, { x: 0, y: 0, w: 800, h: 450 }, state, {
+      isDark: false,
+      transparentBg: true
+    });
+    const sv = getActiveParamSubview(state);
+    const dataUrl = off.toDataURL('image/png');
+    const link = document.createElement('a');
+    link.download = `momentum-diagram-${sv}.png`;
+    link.href = dataUrl;
+    link.click();
+  });
+
   miniCollapseBtn?.addEventListener('click', () => {
     const sv = getActiveParamSubview(state);
     if (sv === '1B' || sv === '4B') {
@@ -882,10 +1077,6 @@ export function initMomentumCollisionsApp({ initAuroraSidebar, toggleColorMode }
     }
     syncMiniChartUi();
     drawCurrent();
-  });
-  miniExpandBtn?.addEventListener('click', () => {
-    if (window.innerWidth >= 1024) setSplitMode(true);
-    else switchMode('charts');
   });
   document.querySelectorAll('[data-chart-param]').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -961,7 +1152,9 @@ export function initMomentumCollisionsApp({ initAuroraSidebar, toggleColorMode }
     try { localStorage.setItem(TIP_KEY, '1'); } catch { /* ignore */ }
   });
 
-  // Natural 1:1 Turntable Drag + Mode 1B F-t Scrubber + Mode 3A Aim Handle
+  const inRect = (ptX, ptY, r) => Boolean(r && ptX >= r.x && ptX <= r.x + r.w && ptY >= r.y && ptY <= r.y + r.h);
+
+  // Natural 1:1 Turntable Drag + Mode 1B F-t Scrubber + Mode 3A Aim Handle (3D/Diagram pane-scoped!)
   let dragMode = null; // 'orbit' | 'scrub' | 'aim'
   let lastX = 0;
   let lastY = 0;
@@ -971,22 +1164,31 @@ export function initMomentumCollisionsApp({ initAuroraSidebar, toggleColorMode }
     const px = e.clientX - r.left;
     const py = e.clientY - r.top;
 
-    const scrubRect = state.activeMode === 'mode1' && state.mode1SubView === '1B' ? getLastImpulseScrubberRect() : null;
-    if (scrubRect && px >= scrubRect.x && px <= scrubRect.x + scrubRect.w && py >= scrubRect.y && py <= scrubRect.y + scrubRect.h) {
+    const scrubRect = state.activeMode === 'mode1' && state.mode1SubView === '1B'
+      ? (state.viewMode === '3d' ? getLastImpulseScrubberRect() : diagramScrubberRect)
+      : null;
+    if (inRect(px, py, scrubRect)) {
       dragMode = 'scrub';
       setPlaying(false);
       applyScrubAt(px, scrubRect);
-    } else {
-      const aim = state.activeMode === 'mode3' && state.mode3SubView === '3A' ? getLastBilliardAimHandle() : null;
-      if (aim && Math.hypot(px - aim.sx, py - aim.sy) < 28) {
+    } else if (state.activeMode === 'mode3' && state.mode3SubView === '3A') {
+      const aim3d = state.viewMode !== 'diagram' ? getLastBilliardAimHandle() : null;
+      const aim2d = state.viewMode !== '3d' ? getLastDiagramAimHandle() : null;
+      if ((aim3d && Math.hypot(px - aim3d.sx, py - aim3d.sy) < 28) || (aim2d && Math.hypot(px - aim2d.sx, py - aim2d.sy) < 28)) {
         dragMode = 'aim';
-      } else {
+      } else if (inRect(px, py, last3dPaneRect)) {
         dragMode = 'orbit';
+      } else {
+        dragMode = null;
       }
+    } else if (inRect(px, py, last3dPaneRect)) {
+      dragMode = 'orbit';
+    } else {
+      dragMode = null;
     }
     lastX = e.clientX;
     lastY = e.clientY;
-    canvas.setPointerCapture?.(e.pointerId);
+    if (dragMode) canvas.setPointerCapture?.(e.pointerId);
   });
 
   const applyScrubAt = (px, scrubRect) => {
@@ -1017,7 +1219,7 @@ export function initMomentumCollisionsApp({ initAuroraSidebar, toggleColorMode }
     }
     if (dragMode === 'scrub') {
       const r = canvas.getBoundingClientRect();
-      const scrubRect = getLastImpulseScrubberRect();
+      const scrubRect = state.viewMode === '3d' ? getLastImpulseScrubberRect() : diagramScrubberRect;
       if (scrubRect) applyScrubAt(e.clientX - r.left, scrubRect);
     } else if (dragMode === 'aim') {
       state.bRatio = Math.max(-0.92, Math.min(0.92, state.bRatio + dy * 0.008));
@@ -1026,7 +1228,6 @@ export function initMomentumCollisionsApp({ initAuroraSidebar, toggleColorMode }
       drawCurrent();
     } else {
       const cam = currentCam();
-      // Natural 1:1 Turntable Drag
       cam.yawDeg = ((cam.yawDeg - dx * 0.42 + 180) % 360) - 180;
       cam.pitchDeg = Math.max(6, Math.min(78, cam.pitchDeg + dy * 0.34));
       drawCurrent();
@@ -1036,6 +1237,9 @@ export function initMomentumCollisionsApp({ initAuroraSidebar, toggleColorMode }
   canvas?.addEventListener('pointerup', endDrag);
   canvas?.addEventListener('pointercancel', endDrag);
   canvas?.addEventListener('wheel', (e) => {
+    if (!canvas || !last3dPaneRect) return;
+    const r = canvas.getBoundingClientRect();
+    if (!inRect(e.clientX - r.left, e.clientY - r.top, last3dPaneRect)) return;
     e.preventDefault();
     const cam = currentCam();
     cam.zoom = Math.max(0.6, Math.min(2.0, cam.zoom * (e.deltaY > 0 ? 0.92 : 1.08)));
@@ -1074,6 +1278,7 @@ export function initMomentumCollisionsApp({ initAuroraSidebar, toggleColorMode }
   syncSidebarParamGroups();
   renderSubViewBar();
   renderQuickControls();
+  syncViewModeUi();
   syncMiniChartUi();
   updateHudAndReadouts();
   drawCurrent();

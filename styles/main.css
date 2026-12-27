@@ -484,19 +484,20 @@ html[data-color-mode="dark"] .gg-main-tabs {
 .mc-mech-bar[hidden],
 .mc-mission-hud[hidden],
 .mc-popover[hidden],
-.mc-quick-wrap[hidden] {
+.mc-quick-wrap[hidden],
+.mc-charts-param-switch[hidden] {
   display: none !important;
 }
 
 .mc-first-tip {
   position: absolute;
-  top: 58px;
-  right: 14px;
+  top: 90px;
+  right: 16px;
   z-index: 22;
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  padding: 5px 12px;
+  padding: 5px 12px 5px 14px;
   border-radius: 9999px;
   background: var(--panel-bg);
   border: 1px solid var(--panel-border);
@@ -532,7 +533,6 @@ html[data-color-mode="dark"] .gg-main-tabs {
 }
 
 .mc-mini-chart.is-collapsed .mc-mini-tabs,
-.mc-mini-chart.is-collapsed #mcMiniExpandBtn,
 .mc-mini-chart.is-collapsed .mc-mini-chart-canvas {
   display: none;
 }
@@ -559,7 +559,7 @@ html[data-color-mode="dark"] .gg-main-tabs {
 .mc-mini-tab,
 .mc-mini-icon-btn {
   appearance: none;
-  min-height: 28px;
+  min-height: 34px;
   padding: 0 8px;
   border-radius: 9999px;
   border: 1px solid transparent;
@@ -596,7 +596,28 @@ html[data-color-mode="dark"] .gg-main-tabs {
 }
 
 body.mc-split-active .mc-mini-chart {
+  width: auto !important;
+  padding: 4px 6px !important;
+  border-radius: 9999px !important;
+}
+body.mc-split-active .mc-mini-chart .mc-mini-tabs,
+body.mc-split-active .mc-mini-chart #mcMiniCollapseBtn,
+body.mc-split-active .mc-mini-chart .mc-mini-chart-canvas {
   display: none !important;
+}
+body.mc-split-active .mc-mini-chart .mc-mini-chart-head {
+  margin-bottom: 0 !important;
+}
+.mc-pop-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--panel-border);
+}
+.mc-view-pill .mc-chip-btn {
+  padding: 0 9px;
 }
 
 .mc-tip-close {
@@ -606,7 +627,7 @@ body.mc-split-active .mc-mini-chart {
   justify-content: center;
   min-width: 34px;
   min-height: 34px;
-  margin: -4px -6px -4px 0;
+  margin: -4px -2px -4px 0;
   border: 0;
   background: transparent;
   color: var(--text-muted);
@@ -916,6 +937,9 @@ body.mc-split-active .mc-chart-grid {
   grid-template-columns: 1fr;
 }
 
+body.mc-split-active .mc-stage-top {
+  flex-wrap: wrap;
+}
 body.mc-split-active .mc-first-tip {
   display: none !important;
 }
@@ -1021,16 +1045,18 @@ body.mc-split-active .mc-first-tip {
   .mc-mech-bar { display: none; }
   .mc-mech-bar.is-user-shown {
     display: block !important;
-    top: 56px;
+    top: 96px;
     bottom: auto;
     z-index: 23;
   }
   .mc-mission-hud { bottom: 126px; max-height: 44dvh; overflow-y: auto; z-index: 24; }
-  .mc-stage-top { left: 8px; right: 8px; gap: 6px; }
+  .mc-stage-top { left: 8px; right: 8px; gap: 6px; flex-wrap: wrap; }
   #mcSubViewBar { flex: 1 1 auto; min-width: 0; overflow-x: auto; scrollbar-width: none; }
   #mcSubViewBar::-webkit-scrollbar { display: none; }
-  .mc-stage-top .mc-toolbar-pill:last-child { flex: 0 0 auto; }
-  .mc-chip-btn { padding: 0 9px; font-size: 0.73rem; }
+  .mc-stage-top .mc-toolbar-pill:last-child { flex: 0 0 auto; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+  .mc-stage-top .mc-toolbar-pill:last-child::-webkit-scrollbar { display: none; }
+  .mc-chip-btn { padding: 0 8px; font-size: 0.72rem; }
+  .mc-view-pill .mc-chip-btn { padding: 0 7px; }
   .mc-dock-wrap { bottom: 72px; }
   .mc-dock-status { max-width: 120px; }
   .mc-first-tip { display: none !important; }
@@ -1164,7 +1190,7 @@ body.mc-split-active .mc-first-tip {
   flex: 1 1 auto;
   min-width: 80px;
   accent-color: var(--accent);
-  height: 28px;
+  min-height: 34px;
 }
 
 .mc-quick-val {

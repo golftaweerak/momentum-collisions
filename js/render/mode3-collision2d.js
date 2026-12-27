@@ -4,9 +4,10 @@
  */
 
 import { drawCleanLabel, flushCleanLabels, getCleanLabelColors } from '../../share/canvas-labels.js?v=10';
-import { makeCanvasMathOpts } from '../core/math-render.js?v=8';
-import { evaluateCollision2DAt, evaluateNewtonsCradleAt } from '../core/physics-collision2d.js?v=8';
-import { renderBilliard2DTable3D, renderNewtonsCradle3D } from './pbr-lab-engine.js?v=8';
+import { getTikzPalette, drawProjectedVectorSet, drawTikzPlaneSymbol } from '../../share/realworld/tikz-diagram-core.js?v=10';
+import { makeCanvasMathOpts } from '../core/math-render.js?v=11';
+import { evaluateCollision2DAt, evaluateNewtonsCradleAt } from '../core/physics-collision2d.js?v=11';
+import { renderBilliard2DTable3D, renderNewtonsCradle3D } from './pbr-lab-engine.js?v=11';
 
 let lastAimHandle = null;
 export function getLastBilliardAimHandle() {
@@ -34,6 +35,15 @@ export function renderMode3Collision2D(ctx, rect, state, cam, { isDark = true } 
     const res = renderNewtonsCradle3D(ctx, rect, sim, state, cam, isDark);
     const sol = sim.solution;
 
+    const tPal = getTikzPalette(isDark);
+    if (res.rendered) {
+      drawProjectedVectorSet(ctx, res.vectors, tPal, { useHalo: true });
+      const qTop = [];
+      for (const fl of (res.fbdLabels || [])) {
+        qTop.push({ text: fl.text, sx: fl.sx, sy: fl.sy, priority: 1, opts: makeCanvasMathOpts({ isDark, color: tPal[fl.kind] || tPal.ink, haloWidth: 3.4, fontSize: 11, weight: '700', palette: pal }) });
+      }
+      if (qTop.length > 0) flushCleanLabels(ctx, qTop, rect, { isDark, minGap: 4, palette: pal });
+    }
     if (res.rendered && res.anchors.top) {
       const wrongTitle = sol.ekRatioPct > 100
         ? 'สมมติฐานผิด: โมเมนตัมคงที่ แต่พลังงานจลน์เกิน!'
@@ -88,13 +98,16 @@ export function renderMode3Collision2D(ctx, rect, state, cam, { isDark = true } 
     drawCleanLabel(ctx, '100%', ref100X, by - 10, rect, { isDark, align: 'center', tier: 'secondary', fontSize: 9, palette: pal });
     ctx.restore();
 
+    const isNarrow = rect.w < 430;
     drawCleanLabel(
       ctx,
-      `ง้าง ${sol.liftCount} ลูก → ดีดออก ${sol.outCount} ลูก (v_out = ${(sol.vOut / sol.vImpact).toFixed(2)}v)   •   ΣEk หลังชน = ${sol.ekRatioPct.toFixed(0)}%`,
-      rect.x + 18,
+      isNarrow
+        ? `ง้าง ${sol.liftCount} ออก ${sol.outCount} • Ek ${sol.ekRatioPct.toFixed(0)}%`
+        : `ง้าง ${sol.liftCount} ลูก → ดีดออก ${sol.outCount} ลูก (v_out = ${(sol.vOut / sol.vImpact).toFixed(2)}v)   •   ΣEk หลังชน = ${sol.ekRatioPct.toFixed(0)}%`,
+      rect.x + 14,
       rect.y + 18,
       rect,
-      makeCanvasMathOpts({ isDark, align: 'left', color: sol.violatesEnergy ? vc.danger : pal.primary, haloWidth: 3.6, fontSize: 12, weight: '600', palette: pal })
+      makeCanvasMathOpts({ isDark, align: 'left', color: sol.violatesEnergy ? vc.danger : pal.primary, haloWidth: 3.6, fontSize: isNarrow ? 10.5 : 12, weight: '600', palette: pal })
     );
     return;
   }
@@ -113,7 +126,21 @@ export function renderMode3Collision2D(ctx, rect, state, cam, { isDark = true } 
   lastAimHandle = res.rendered ? res.anchors.aimHandle : null;
 
   if (res.rendered) {
+    const tPal = getTikzPalette(isDark);
+    drawProjectedVectorSet(ctx, res.vectors, tPal, { useHalo: true });
     const q = [];
+    for (const fl of (res.fbdLabels || [])) {
+      q.push({ text: fl.text, sx: fl.sx, sy: fl.sy, priority: 1, opts: makeCanvasMathOpts({ isDark, color: tPal[fl.kind] || tPal.ink, haloWidth: 3.4, fontSize: 11, weight: '700', palette: pal }) });
+    }
+    // Top-View vertical equilibrium symbols (⊙ N, ⊗ mg) — NEVER downward mg along table plane!
+    if (state.showFBD && Array.isArray(res.topViewFbdAnchors)) {
+      for (const a of res.topViewFbdAnchors) {
+        drawTikzPlaneSymbol(ctx, a.sx - 12, a.sy, 'out', { r: 5.5, color: tPal.n, fillBg: tPal.halo });
+        drawTikzPlaneSymbol(ctx, a.sx + 16, a.sy, 'in', { r: 5.5, color: tPal.mg, fillBg: tPal.halo });
+        q.push({ text: 'N', sx: a.sx - 12, sy: a.sy + 14, priority: 2, opts: makeCanvasMathOpts({ isDark, color: tPal.n, fontSize: 10, weight: '700', palette: pal }) });
+        q.push({ text: 'mg', sx: a.sx + 16, sy: a.sy + 14, priority: 2, opts: makeCanvasMathOpts({ isDark, color: tPal.mg, fontSize: 10, weight: '700', palette: pal }) });
+      }
+    }
     if (res.anchors.b1) q.push({ text: `m1 (${sol.m1.toFixed(1)} kg)`, sx: res.anchors.b1.sx, sy: res.anchors.b1.sy - 8, priority: 1, opts: makeCanvasMathOpts({ isDark, tier: 'primary', haloWidth: 3.6, fontSize: 11, palette: pal }) });
     if (res.anchors.b2) q.push({ text: `m2 (${sol.m2.toFixed(1)} kg)`, sx: res.anchors.b2.sx, sy: res.anchors.b2.sy - 8, priority: 1, opts: makeCanvasMathOpts({ isDark, tier: 'primary', haloWidth: 3.6, fontSize: 11, palette: pal }) });
     if (res.anchors.contact && sol.isRightAngle && sim.phase === 'after') {
@@ -133,12 +160,15 @@ export function renderMode3Collision2D(ctx, rect, state, cam, { isDark = true } 
   }
 
   const angleNote = sol.isRightAngle ? 'มุมแยกตัว 90.0° (ตั้งฉากพอดี!)' : `มุมแยกตัว ${sol.sepAngleDeg.toFixed(1)}°`;
+  const isNarrow = rect.w < 430;
   drawCleanLabel(
     ctx,
-    `${angleNote}   •   เยื้องศูนย์ b = ${sol.bRatio.toFixed(2)}×(2R)   •   u1 = ${sol.u1.toFixed(1)} m/s   •   e = ${sol.e.toFixed(2)}`,
-    rect.x + 18,
+    isNarrow
+      ? `${sol.isRightAngle ? '90.0°' : `${sol.sepAngleDeg.toFixed(1)}°`} • b=${sol.bRatio.toFixed(2)} • e=${sol.e.toFixed(2)}`
+      : `${angleNote}   •   เยื้องศูนย์ b = ${sol.bRatio.toFixed(2)}×(2R)   •   u1 = ${sol.u1.toFixed(1)} m/s   •   e = ${sol.e.toFixed(2)}`,
+    rect.x + 14,
     rect.y + 18,
     rect,
-    makeCanvasMathOpts({ isDark, align: 'left', color: sol.isRightAngle ? vc.angle : pal.primary, haloWidth: 3.6, fontSize: 12, weight: '600', palette: pal })
+    makeCanvasMathOpts({ isDark, align: 'left', color: sol.isRightAngle ? vc.angle : pal.primary, haloWidth: 3.6, fontSize: isNarrow ? 10.5 : 12, weight: '600', palette: pal })
   );
 }

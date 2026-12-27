@@ -36,8 +36,22 @@ import { renderMode2Collision1D } from '../js/render/mode2-collision1d.js';
 import { renderMode3Collision2D } from '../js/render/mode3-collision2d.js';
 import { renderMode4Ballistic } from '../js/render/mode4-ballistic.js';
 import { renderConservationBarsOnCanvas, renderMiniChart } from '../js/render/mini-chart.js';
-
+import { renderModeDiagram2D } from '../js/render/diagram-2d.js';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const tikzModUrl = fs.existsSync(path.join(ROOT, 'share', 'realworld', 'tikz-diagram-core.js'))
+  ? new URL('../share/realworld/tikz-diagram-core.js', import.meta.url).href
+  : new URL('../share/realworld/tikz-diagram-core.js', import.meta.url).href;
+const {
+  getTikzPalette,
+  drawTikzHatchedSurface,
+  drawTikzStealthArrow,
+  drawTikzCoilSpring,
+  drawTikzMassBlock,
+  drawTikzDimensionLine,
+  drawTikzAngleArc,
+  drawTikzRightAngle,
+  drawTikzPlaneSymbol
+} = await import(tikzModUrl);
 
 function makeMockCtx() {
   const counts = { roundRect: 0, fillText: 0, strokeText: 0 };
@@ -258,7 +272,7 @@ test('Hygiene: Zero Emoji, Night-Vision Policy, PMREMGenerator, matchMedia Split
   assert.match(core, /PMREMGenerator/);
 
   const app = fs.readFileSync(path.join(ROOT, 'js/app.js'), 'utf8');
-  assert.match(app, /matchMedia\('\(max-width: 1023px\)'\)/);
+  assert.match(app, /matchMedia\('\(max-width: 1099px\)'\)/);
   assert.match(app, /impulseProgress:\s*0,/);
   assert.match(app, /simTime2:\s*0,/);
   assert.match(app, /simTime3A:\s*0,/);
@@ -266,8 +280,10 @@ test('Hygiene: Zero Emoji, Night-Vision Policy, PMREMGenerator, matchMedia Split
   assert.match(app, /simTime4:\s*0,/);
 
   const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
-  assert.match(sw, /CACHE_NAME\s*=\s*'momentum-collisions-v8'/);
+  assert.match(sw, /CACHE_NAME\s*=\s*'momentum-collisions-v11'/);
   assert.match(sw, /physics-lab-core\.js/);
+  assert.match(sw, /tikz-diagram-core\.js/);
+  assert.match(sw, /diagram-2d\.js/);
   assert.match(sw, /math-render\.js/);
   assert.match(sw, /mini-chart\.js/);
   assert.match(sw, /ignoreSearch:\s*true/);
@@ -362,4 +378,165 @@ test('v8 Realism: elasto-plastic crumple dx/dτ===v, exact embed conservation, s
     const txt = fs.readFileSync(path.join(ROOT, rel), 'utf8');
     assert.equal(/ขีปนาวุธลูกตุ้ม/.test(txt), false, `Found deprecated term ขีปนาวุธลูกตุ้ม in ${rel}`);
   }
+});
+
+test('v9 TikZ Diagram Engine, exact FBD invariants & projected 3D Stealth arrows (zero roundRect)', () => {
+  // 1) Shared TikZ core primitives execute cleanly with ZERO roundRect
+  const c0 = makeMockCtx();
+  const tp = getTikzPalette(false);
+  drawTikzHatchedSurface(c0, 20, 100, 200, 100, { side: 'below', color: tp.ink, hatchColor: tp.hatch });
+  drawTikzStealthArrow(c0, 40, 80, 120, 80, { color: tp.v, originDot: true });
+  drawTikzCoilSpring(c0, 40, 50, 120, 50, { coils: 5, color: tp.ink });
+  drawTikzMassBlock(c0, 80, 60, 40, 30, { fill: tp.blockFill, stroke: tp.ink });
+  drawTikzDimensionLine(c0, 40, 20, 120, 20, { color: tp.muted });
+  drawTikzAngleArc(c0, 80, 80, 24, 0, Math.PI * 0.25, { color: tp.angle });
+  drawTikzRightAngle(c0, 80, 80, 1, 0, 0, 1, 10, { color: tp.angle });
+  drawTikzPlaneSymbol(c0, 160, 60, 'out', { color: tp.n });
+  drawTikzPlaneSymbol(c0, 180, 60, 'in', { color: tp.mg });
+  assert.equal(c0.counts.roundRect, 0);
+
+  // 2) Render all 8 subviews in Diagram mode (Light & Dark, FBD on & off) with ZERO roundRect
+  const subviews = [
+    { activeMode: 'mode1', mode1SubView: '1A', wallType: 'concrete', impulseProgress: 0.1 },
+    { activeMode: 'mode1', mode1SubView: '1B', wallType: 'crumple', impulseProgress: 0.45 },
+    { activeMode: 'mode2', mode2SubView: '2A', m1: 8, m2: 0.5, u1: 3, u2: 0, restitution1d: 1, simTime2: 0.2 },
+    { activeMode: 'mode2', mode2SubView: '2B', expM1: 2, expM2: 6, springEnergyJ: 24, simTime2: 0.5 },
+    { activeMode: 'mode3', mode3SubView: '3A', m1_2d: 1, m2_2d: 1, u1_2d: 4.5, bRatio: 0.55, restitution2d: 1, simTime3A: 1.0 },
+    { activeMode: 'mode3', mode3SubView: '3B', cradleLift: 2, cradleMode: 'real', simTime3B: 0.3 },
+    { activeMode: 'mode4', mode4SubView: '4A', bulletMassG: 20, blockMassKg: 1.98, bulletSpeedMs: 300, simTime4: 0.1 },
+    { activeMode: 'mode4', mode4SubView: '4B', bulletMassG: 20, blockMassKg: 1.98, bulletSpeedMs: 300, simTime4: 1.1 }
+  ];
+  for (const base of subviews) {
+    for (const isDark of [true, false]) {
+      for (const showFBD of [false, true]) {
+        const ctx = makeMockCtx();
+        renderModeDiagram2D(ctx, { x: 0, y: 0, w: 640, h: 420 }, { ...base, showFBD }, { isDark });
+        assert.equal(ctx.counts.roundRect, 0, `roundRect in diagram ${base.activeMode}/${showFBD}`);
+      }
+    }
+  }
+
+  // 3) 3D engine must NOT use chunky Cylinder+Cone createVectorArrow3D meshes anymore
+  const pbr = fs.readFileSync(path.join(ROOT, 'js/render/pbr-lab-engine.js'), 'utf8');
+  assert.equal(/createVectorArrow3D|setArrow3D/.test(pbr), false, 'Chunky 3D plastic arrows must be replaced with projected TikZ Stealth overlay');
+  assert.match(pbr, /projectVec3D/);
+
+  // 4) Mode 1 free motion must emit zero impulsive force (phase === 'approach')
+  const freeM1 = evaluateImpulseTimeline(0.15, { wallType: 'concrete', massKg: 1000, uMs: 15, deltaTSec: 0.04 });
+  assert.equal(freeM1.phase, 'approach');
+  assert.equal(freeM1.forceMag, 0);
+
+  // 5) Mode 4 centripetal tension T = M_tot*g*cosθ + M_tot*V²/L strictly exceeds M_tot*g*cosθ when V > 0
+  const swing = evaluateBallisticAt(0.75, { bulletMassKg: 0.02, blockMassKg: 1.98, bulletSpeedMs: 300, ropeLengthM: 1.5 });
+  assert.equal(swing.phase, 'swing');
+  assert.ok(Math.abs(swing.vBlock) > 0.5);
+  const mgCos = swing.solution.totalMassKg * swing.solution.g * Math.cos(swing.angleRad);
+  const T = mgCos + (swing.solution.totalMassKg * swing.vBlock * swing.vBlock) / swing.solution.ropeLengthM;
+  assert.ok(T > mgCos, `Expected T (${T}) > mg cos θ (${mgCos})`);
+});
+
+test('v10 Fixes: helical coil loops, print-ready PNG halo, zero pre-contact F21/F12, 0px Mode 2 contact & clamped T', () => {
+  // 1) Print-ready transparent palette uses pure white halo
+  const printPal = getTikzPalette(false, { transparentBg: true });
+  assert.equal(printPal.halo, 'rgba(255, 255, 255, 0.94)');
+
+  // 2) drawTikzCoilSpring creates genuine helical back-curling loops (dx < 0 in interior!)
+  const pts = [];
+  const coilCtx = new Proxy(
+    {
+      moveTo(x, y) { pts.push({ x, y }); },
+      lineTo(x, y) { pts.push({ x, y }); }
+    },
+    {
+      get(target, prop) { return prop in target ? target[prop] : () => {}; },
+      set(target, prop, value) { target[prop] = value; return true; }
+    }
+  );
+  drawTikzCoilSpring(coilCtx, 0, 50, 120, 50, { coils: 5, amp: 8, lead: 8, color: '#000' });
+  let backCurlCount = 0;
+  let signedArea = 0;
+  for (let i = 1; i < pts.length; i += 1) {
+    if (pts[i].x < pts[i - 1].x - 0.05) backCurlCount += 1;
+    signedArea += (pts[i - 1].x * pts[i].y - pts[i].x * pts[i - 1].y) * 0.5;
+  }
+  assert.ok(backCurlCount >= 10, `Coil spring must curl backward to form loops (got ${backCurlCount})`);
+  assert.ok(Math.abs(signedArea) > 1, `Coil spring must have nonzero loop area (got ${signedArea})`);
+
+  // 3) Mode 2A pre-contact emits ZERO F21/F12 labels; impact/sticky emits F21 & F12 at 0px gap
+  const recordLabels = (state) => {
+    const labels = [];
+    const blocks = [];
+    const c = new Proxy(
+      {
+        fillRect(x, y, w, h) { if (h >= 24 && w >= 28 && w < 100) blocks.push({ x, y, w, h }); },
+        fillText(txt) { labels.push(String(txt)); },
+        strokeText() {},
+        measureText(txt) { return { width: String(txt || '').length * 6.5 }; },
+        createLinearGradient: () => ({ addColorStop() {} }),
+        createRadialGradient: () => ({ addColorStop() {} })
+      },
+      {
+        get(target, prop) { return prop in target ? target[prop] : () => {}; },
+        set(target, prop, value) { target[prop] = value; return true; }
+      }
+    );
+    renderModeDiagram2D(c, { x: 0, y: 0, w: 640, h: 420 }, state, { isDark: false });
+    return { labels, blocks };
+  };
+
+  const pre2A = evaluateAirTrackAt(0, { m1: 2, m2: 2, u1: 4, u2: 0, e: 0 });
+  const preRes = recordLabels({
+    activeMode: 'mode2', mode2SubView: '2A', m1: 2, m2: 2, u1: 4, u2: 0, restitution1d: 0,
+    simTime2: Math.max(0, pre2A.tImpact - 0.03), showFBD: true
+  });
+  assert.equal(preRes.labels.some((s) => s.includes('F21') || s.includes('F12')), false, 'F21/F12 must NOT fire pre-contact!');
+
+  const stickyRes = recordLabels({
+    activeMode: 'mode2', mode2SubView: '2A', m1: 2, m2: 2, u1: 4, u2: 0, restitution1d: 0,
+    simTime2: pre2A.tImpact + 0.05, showFBD: true
+  });
+  assert.ok(stickyRes.blocks.length >= 2, 'Expected 2 mass blocks in Mode 2A diagram');
+  const sorted = stickyRes.blocks.slice(0, 2).sort((a, b) => a.x - b.x);
+  const gapPx = sorted[1].x - (sorted[0].x + sorted[0].w);
+  assert.ok(Math.abs(gapPx) < 0.5, `Expected 0 px flush contact for e=0, got ${gapPx} px`);
+
+  // 4) Mode 4 FBD tension T never shoots past ceiling pivot (min y of tension arrow >= ceilY)
+  const ceilY = Math.max(46, 420 * 0.16);
+  let minArrowY = Infinity;
+  const tCtx = new Proxy(
+    {
+      moveTo(x, y) { if (y < minArrowY) minArrowY = y; },
+      lineTo(x, y) { if (y < minArrowY) minArrowY = y; },
+      measureText(txt) { return { width: String(txt || '').length * 6.5 }; },
+      createLinearGradient: () => ({ addColorStop() {} }),
+      createRadialGradient: () => ({ addColorStop() {} })
+    },
+    {
+      get(target, prop) { return prop in target ? target[prop] : () => {}; },
+      set(target, prop, value) { target[prop] = value; return true; }
+    }
+  );
+  // High-speed swing right after embed (large V²/L centripetal term)
+  renderModeDiagram2D(tCtx, { x: 0, y: 0, w: 640, h: 420 }, {
+    activeMode: 'mode4', mode4SubView: '4A',
+    bulletMassG: 60, blockMassKg: 1.0, bulletSpeedMs: 450, pendulumLenM: 1.2,
+    simTime4: 0.46, showFBD: true
+  }, { isDark: false });
+  assert.ok(minArrowY >= ceilY - 12, `Tension arrow should stay below ceiling (${ceilY}), got minY=${minArrowY}`);
+
+  // 5) Canvas math tokenizer handles FBD symbols (F12, F21, N1, N2, m1g, m2g, Fmax)
+  const fbdToks = tokenizeCanvasMath('F12 = F21, N1 = m1g, Fmax');
+  assert.ok(fbdToks.some((t) => t.kind === 'sub' && t.value === '12'));
+  assert.ok(fbdToks.some((t) => t.kind === 'sub' && t.value === '21'));
+  assert.ok(fbdToks.some((t) => t.kind === 'var' && t.value === 'N'));
+  assert.ok(fbdToks.some((t) => t.kind === 'var' && t.value === 'g'));
+});
+
+test('v11 Polish: violet N/T distinct from cyan p & Mode 1 Diagram uses TikZ coil spring', () => {
+  const darkPal = getTikzPalette(true);
+  const lightPal = getTikzPalette(false, { transparentBg: true });
+  assert.equal(darkPal.n, '#c084fc');
+  assert.equal(lightPal.n, '#7c3aed');
+  assert.notEqual(darkPal.n, darkPal.p);
+  assert.notEqual(lightPal.n, lightPal.p);
 });

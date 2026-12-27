@@ -12,14 +12,14 @@ export const LAB_MISSIONS = [
   {
     id: 'm1-crumple-safe',
     titleTh: '1. ออกแบบโซนยุบตัวให้ปลอดภัย',
-    goalTh: 'ยืดเวลาการชน Δt จนยอดแรงดล F_max ลดต่ำกว่า 200 kN โดยใช้มวล 1,000 kg และความเร็ว 15 m/s',
+    goalTh: 'ยืดเวลาการชน Δt จนยอดแรงดล Fmax ลดต่ำกว่า 200 kN โดยใช้มวล 1,000 kg และความเร็ว 15 m/s',
     hintTh: 'สลับเป็นกันชนยุบตัวหรือปรับ Δt ให้มากกว่า 0.18 s',
     solvePatch: { activeMode: 'mode1', mode1SubView: '1B', wallType: 'crumple', deltaTSec: 0.28, massKg: 1000, uMs: 15, restitution: 0.15 },
     evaluate(s) {
       const sum = computeImpulseSummary({ massKg: s.massKg, uMs: s.uMs, restitution: s.restitution, deltaTSec: s.deltaTSec });
       const checks = [
         { label: 'เวลาปะทะ Δt ≥ 0.18 s', pass: sum.deltaTSec >= 0.18 },
-        { label: 'ยอดแรง F_max < 200 kN', pass: sum.fMaxMag < 200000 }
+        { label: 'ยอดแรง Fmax < 200 kN', pass: sum.fMaxMag < 200000 }
       ];
       return { checks, completed: checks.every((c) => c.pass) };
     }

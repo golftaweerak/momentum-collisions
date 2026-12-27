@@ -1,5 +1,5 @@
 const CACHE_PREFIX = 'momentum-collisions-';
-const CACHE_NAME = 'momentum-collisions-v8';
+const CACHE_NAME = 'momentum-collisions-v11';
 
 const PRECACHE_URLS = [
   './',
@@ -22,6 +22,7 @@ const PRECACHE_URLS = [
   './js/render/mode4-ballistic.js',
   './js/render/charts.js',
   './js/render/mini-chart.js',
+  './js/render/diagram-2d.js',
   './js/app.js',
   './share/aurora-shell.css',
   './share/aurora-sidebar.js',
@@ -32,7 +33,8 @@ const PRECACHE_URLS = [
   './share/vendor/three.module.min.js',
   './share/vendor/three.core.min.js',
   './share/realworld/diorama-core.js',
-  './share/realworld/physics-lab-core.js'
+  './share/realworld/physics-lab-core.js',
+  './share/realworld/tikz-diagram-core.js'
 ];
 
 function isCacheable(res) {

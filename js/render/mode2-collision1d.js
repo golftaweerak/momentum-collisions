@@ -4,9 +4,10 @@
  */
 
 import { drawCleanLabel, flushCleanLabels, getCleanLabelColors } from '../../share/canvas-labels.js?v=10';
-import { makeCanvasMathOpts } from '../core/math-render.js?v=8';
-import { evaluateAirTrackAt, evaluateExplosionAt } from '../core/physics-collision1d.js?v=8';
-import { renderAirTrack3D } from './pbr-lab-engine.js?v=8';
+import { getTikzPalette, drawProjectedVectorSet } from '../../share/realworld/tikz-diagram-core.js?v=10';
+import { makeCanvasMathOpts } from '../core/math-render.js?v=11';
+import { evaluateAirTrackAt, evaluateExplosionAt } from '../core/physics-collision1d.js?v=11';
+import { renderAirTrack3D } from './pbr-lab-engine.js?v=11';
 
 function drawDualConservationBars(ctx, rect, { pRatio, ekRatio, pLabel, ekLabel, isDark, pal, shiftRight = false, bipolarZero = false, pColor = '#38bdf8', ekColor = '#f59e0b' }) {
   const barW = Math.min(240, rect.w * 0.36);
@@ -56,7 +57,12 @@ export function renderMode2Collision1D(ctx, rect, state, cam, { isDark = true } 
     });
     const res = renderAirTrack3D(ctx, rect, sim, state, cam, isDark, true);
     if (res.rendered) {
+      const tPal = getTikzPalette(isDark);
+      drawProjectedVectorSet(ctx, res.vectors, tPal, { useHalo: true });
       const q = [];
+      for (const fl of (res.fbdLabels || [])) {
+        q.push({ text: fl.text, sx: fl.sx, sy: fl.sy, priority: 1, opts: makeCanvasMathOpts({ isDark, color: tPal[fl.kind] || tPal.ink, haloWidth: 3.4, fontSize: 11, weight: '700', palette: pal }) });
+      }
       if (res.anchors.g1) q.push({ text: `m1 = ${sim.solution.m1.toFixed(1)} kg`, sx: res.anchors.g1.sx, sy: res.anchors.g1.sy, priority: 1, opts: makeCanvasMathOpts({ isDark, tier: 'primary', haloWidth: 3.6, fontSize: 11, palette: pal }) });
       if (res.anchors.g2) q.push({ text: `m2 = ${sim.solution.m2.toFixed(1)} kg`, sx: res.anchors.g2.sx, sy: res.anchors.g2.sy, priority: 1, opts: makeCanvasMathOpts({ isDark, tier: 'primary', haloWidth: 3.6, fontSize: 11, palette: pal }) });
       if (res.anchors.v1) q.push({ text: `v1 = ${sim.v1.toFixed(2)} m/s`, sx: res.anchors.v1.sx, sy: res.anchors.v1.sy + 14, priority: 2, opts: makeCanvasMathOpts({ isDark, color: vc.v, haloWidth: 3.6, fontSize: 11, weight: '600', palette: pal }) });
@@ -65,13 +71,16 @@ export function renderMode2Collision1D(ctx, rect, state, cam, { isDark = true } 
       if (res.anchors.p2) q.push({ text: `p2 = +${sim.p2.toFixed(2)}`, sx: res.anchors.p2.sx, sy: res.anchors.p2.sy - 14, priority: 1, opts: makeCanvasMathOpts({ isDark, color: vc.p, haloWidth: 3.6, fontSize: 11, weight: '600', palette: pal }) });
       flushCleanLabels(ctx, q, labelBounds, { isDark, minGap: 6, dropSecondary: rect.w < 520, palette: pal });
     }
+    const isNarrow = rect.w < 430;
     drawCleanLabel(
       ctx,
-      `p1 + p2 = ${sim.pTotal.toFixed(2)} kg·m/s (สมดุลเป็นศูนย์เสมอ)   •   |v1 / v2| = ${sim.solution.speedRatio.toFixed(2)}×`,
-      rect.x + 18,
+      isNarrow
+        ? `Σp = ${sim.pTotal.toFixed(2)} • |v1/v2| = ${sim.solution.speedRatio.toFixed(2)}×`
+        : `p1 + p2 = ${sim.pTotal.toFixed(2)} kg·m/s (สมดุลเป็นศูนย์เสมอ)   •   |v1 / v2| = ${sim.solution.speedRatio.toFixed(2)}×`,
+      rect.x + 14,
       rect.y + 18,
       rect,
-      makeCanvasMathOpts({ isDark, align: 'left', color: vc.p, haloWidth: 3.6, fontSize: 12, weight: '600', palette: pal })
+      makeCanvasMathOpts({ isDark, align: 'left', color: vc.p, haloWidth: 3.6, fontSize: isNarrow ? 10.5 : 12, weight: '600', palette: pal })
     );
     drawDualConservationBars(ctx, rect, {
       pRatio: 0,
@@ -99,7 +108,12 @@ export function renderMode2Collision1D(ctx, rect, state, cam, { isDark = true } 
   const sol = sim.solution;
 
   if (res.rendered) {
+    const tPal = getTikzPalette(isDark);
+    drawProjectedVectorSet(ctx, res.vectors, tPal, { useHalo: true });
     const q = [];
+    for (const fl of (res.fbdLabels || [])) {
+      q.push({ text: fl.text, sx: fl.sx, sy: fl.sy, priority: 1, opts: makeCanvasMathOpts({ isDark, color: tPal[fl.kind] || tPal.ink, haloWidth: 3.4, fontSize: 11, weight: '700', palette: pal }) });
+    }
     if (res.anchors.g1) q.push({ text: `m1 = ${sol.m1.toFixed(1)} kg`, sx: res.anchors.g1.sx, sy: res.anchors.g1.sy, priority: 1, opts: makeCanvasMathOpts({ isDark, tier: 'primary', haloWidth: 3.6, fontSize: 11, palette: pal }) });
     if (res.anchors.g2) q.push({ text: `m2 = ${sol.m2.toFixed(1)} kg`, sx: res.anchors.g2.sx, sy: res.anchors.g2.sy, priority: 1, opts: makeCanvasMathOpts({ isDark, tier: 'primary', haloWidth: 3.6, fontSize: 11, palette: pal }) });
     if (res.anchors.v1) q.push({ text: `v1 = ${sim.v1.toFixed(2)} m/s`, sx: res.anchors.v1.sx, sy: res.anchors.v1.sy + 14, priority: 1, opts: makeCanvasMathOpts({ isDark, color: vc.v, haloWidth: 3.6, fontSize: 11, weight: '600', palette: pal }) });
@@ -110,13 +124,17 @@ export function renderMode2Collision1D(ctx, rect, state, cam, { isDark = true } 
   }
 
   const endNote = sim.hitEndStop ? '   •   ชนปลายราง (แรงภายนอก)' : '';
+  const isNarrow = rect.w < 430;
+  const ekPct = sol.ekBefore > 1e-6 ? ((sim.ekTotal / sol.ekBefore) * 100).toFixed(0) : '100';
   drawCleanLabel(
     ctx,
-    `e = ${sol.e.toFixed(2)}   •   Σp = ${sim.pTotal.toFixed(2)} kg·m/s   •   ΣEk = ${sim.ekTotal.toFixed(2)} J (คงเหลือ ${sol.ekBefore > 1e-6 ? ((sim.ekTotal / sol.ekBefore) * 100).toFixed(0) : 100}%)${endNote}`,
-    rect.x + 18,
+    isNarrow
+      ? `e = ${sol.e.toFixed(2)} • Σp = ${sim.pTotal.toFixed(1)} • Ek ${ekPct}%`
+      : `e = ${sol.e.toFixed(2)}   •   Σp = ${sim.pTotal.toFixed(2)} kg·m/s   •   ΣEk = ${sim.ekTotal.toFixed(2)} J (คงเหลือ ${ekPct}%)${endNote}`,
+    rect.x + 14,
     rect.y + 18,
     rect,
-    makeCanvasMathOpts({ isDark, align: 'left', tier: 'primary', fontSize: 12, palette: pal })
+    makeCanvasMathOpts({ isDark, align: 'left', tier: 'primary', fontSize: isNarrow ? 10.5 : 12, palette: pal })
   );
 
   drawDualConservationBars(ctx, rect, {

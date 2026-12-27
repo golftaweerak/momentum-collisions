@@ -11,7 +11,6 @@
 import * as THREE from '../../share/vendor/three.module.min.js';
 import { clamp } from '../../share/realworld/diorama-core.js?v=10';
 import {
-  PHYSICS_VEC_COLORS,
   getPhysicsRenderer,
   getPhysicsStudioEnvMap,
   compositeRetinaWebGL,
@@ -28,12 +27,24 @@ import {
   createDynamicHelicalCoil,
   createDigitalPhotogate,
   createBrassMassStack,
-  createVectorArrow3D,
-  setArrow3D,
   positionOrbitCamera,
   projectPoint,
   disposePhysicsLabCore
 } from '../../share/realworld/physics-lab-core.js?v=10';
+
+function projectVec3D(camera, rect, origin3, dir3, worldLen, extra = {}) {
+  if (!Number.isFinite(worldLen) || worldLen < 0.06) return null;
+  const dLen = Math.hypot(dir3[0], dir3[1], dir3[2]);
+  if (dLen < 1e-5) return null;
+  const ux = dir3[0] / dLen;
+  const uy = dir3[1] / dLen;
+  const uz = dir3[2] / dLen;
+  const p0 = projectPoint(camera, rect, origin3[0], origin3[1], origin3[2]);
+  const p1 = projectPoint(camera, rect, origin3[0] + ux * worldLen, origin3[1] + uy * worldLen, origin3[2] + uz * worldLen);
+  if (!p0 || !p1) return null;
+  if (Math.hypot(p1.sx - p0.sx, p1.sy - p0.sy) < 5) return null;
+  return { sx0: p0.sx, sy0: p0.sy, sx1: p1.sx, sy1: p1.sy, ...extra };
+}
 
 const scenes = {
   impulse: null,
@@ -208,17 +219,10 @@ function getImpulseScene(renderer) {
   });
   scene.add(cart);
 
-  // Lifted semantic 3D vectors clear of sled & roll-cage
-  const vArrow = createVectorArrow3D(PHYSICS_VEC_COLORS.velocity);
-  const pArrow = createVectorArrow3D(PHYSICS_VEC_COLORS.momentum);
-  const fArrow = createVectorArrow3D(PHYSICS_VEC_COLORS.force, 0.044, 0.11, 0.26);
-  scene.add(vArrow, pArrow, fArrow);
-
   scenes.impulse = {
     scene, camera, bench, wallX, wall, photogate,
     crumpleGroup, coilGroup, accordionBlocks, accordionMat, crumpleMat, coilA, coilB, plateFront, plateMid,
-    cart, noseSpringL, noseSpringR, rigidNoseL, rigidNoseR, bumperBar,
-    vArrow, pArrow, fArrow
+    cart, noseSpringL, noseSpringR, rigidNoseL, rigidNoseR, bumperBar
   };
   return scenes.impulse;
 }
@@ -298,24 +302,51 @@ export function renderImpulseLab3D(ctx, rect, simData, state, cam, isDark = true
   const vDir = simData.vMs >= 0 ? [1, 0, 0] : [-1, 0, 0];
   const vLen = clamp(Math.abs(simData.vMs) * 0.095, 0, 1.80);
   const pLen = clamp(Math.abs(simData.momentum) / 14000, 0, 1.95);
-  const fLen = simData.forceMag > 5000 ? clamp(simData.forceMag / 340000, 0.35, 2.20) : 0;
-
-  // Camera-facing F(t) arrow at exact contact face (never occluded behind sled!)
-  setArrow3D(s.vArrow, [cx - 0.1, 1.18, 0], vDir, layers.showVelocityVec !== false ? vLen : 0);
-  setArrow3D(s.pArrow, [cx - 0.1, 1.54, 0.08], vDir, layers.showMomentumVec !== false ? pLen : 0);
-  setArrow3D(s.fArrow, [barrierFrontX, 0.42, 0.46], [-1, 0, 0], layers.showForceVec !== false ? fLen : 0);
+  const fThreshold = Math.max(100, (simData.summary?.fMaxMag || 0) * 0.02);
+  const fLen = simData.forceMag > fThreshold ? clamp(simData.forceMag / 340000, 0.35, 2.20) : 0;
 
   positionOrbitCamera(s.camera, [0.35, 0.52, 0], cam, 6.2, rect, 1.75);
   compositeRetinaWebGL(ctx, renderer, s.scene, s.camera, rect);
 
+  const eqLen = 0.72;
+  const vX = state.showFBD ? (cx + vDir[0] * 0.34) : (cx - 0.1);
+  const vY = state.showFBD ? 0.94 : 1.18;
+  const pY = state.showFBD ? 1.30 : 1.54;
+  const vZ = state.showFBD ? 0.48 : 0;
+  const pZ = state.showFBD ? 0.48 : 0.08;
+  const vectors = [];
+  if (layers.showVelocityVec !== false && vLen > 0.08) {
+    const vec = projectVec3D(s.camera, rect, [vX, vY, vZ], vDir, vLen, { kind: 'v', originDot: true });
+    if (vec) vectors.push(vec);
+  }
+  if (layers.showMomentumVec !== false && pLen > 0.08) {
+    const vec = projectVec3D(s.camera, rect, [vX, pY, pZ], vDir, pLen, { kind: 'p', originDot: true });
+    if (vec) vectors.push(vec);
+  }
+  // Impulsive force F(t) appears STRICTLY during contact (zero horizontal force during free motion!)
+  if (layers.showForceVec !== false && simData.phase === 'impact' && fLen > 0.08) {
+    const vec = projectVec3D(s.camera, rect, [barrierFrontX, 0.42, 0.46], [-1, 0, 0], fLen, { kind: 'f', originDot: true, lineWidth: 2.5 });
+    if (vec) vectors.push(vec);
+  }
+  const fbdLabels = [];
+  if (state.showFBD) {
+    const cm = [cx - 0.05, 0.44, 0.42];
+    const nVec = projectVec3D(s.camera, rect, cm, [0, 1, 0], eqLen, { kind: 'n', originDot: true, lineWidth: 2.0 });
+    const mgVec = projectVec3D(s.camera, rect, cm, [0, -1, 0], eqLen, { kind: 'mg', originDot: false, lineWidth: 2.0 });
+    if (nVec) { vectors.push(nVec); fbdLabels.push({ text: 'N', sx: nVec.sx1 - 12 * vDir[0], sy: nVec.sy1, kind: 'n' }); }
+    if (mgVec) { vectors.push(mgVec); fbdLabels.push({ text: 'mg', sx: mgVec.sx1 + 14, sy: mgVec.sy1, kind: 'mg' }); }
+  }
+
   return {
     rendered: true,
+    vectors,
+    fbdLabels,
     anchors: {
       cart: projectPoint(s.camera, rect, cx - 0.1, -0.58, 0.56),
       wall: projectPoint(s.camera, rect, isCrumple ? s.wallX - 0.32 : s.wallX + 0.24, 1.78, 0),
-      forceTip: fLen > 0.1 ? projectPoint(s.camera, rect, barrierFrontX - fLen, 0.68, 0.46) : null,
-      velTip: vLen > 0.1 ? projectPoint(s.camera, rect, cx - 0.1 + vDir[0] * vLen, 1.18, 0) : null,
-      momTip: pLen > 0.1 ? projectPoint(s.camera, rect, cx - 0.1 + vDir[0] * pLen, 1.72, 0.08) : null
+      forceTip: simData.phase === 'impact' && fLen > 0.1 ? projectPoint(s.camera, rect, barrierFrontX - fLen, 0.68, 0.46) : null,
+      velTip: vLen > 0.1 ? projectPoint(s.camera, rect, vX + vDir[0] * vLen, vY, vZ) : null,
+      momTip: pLen > 0.1 ? projectPoint(s.camera, rect, vX + vDir[0] * pLen, pY + 0.16, pZ) : null
     }
   };
 }
@@ -426,13 +457,7 @@ function getAirTrackScene(renderer) {
   glider1.add(steelBtn1);
   glider2.add(steelBtn2);
 
-  const v1Arr = createVectorArrow3D(PHYSICS_VEC_COLORS.velocity);
-  const v2Arr = createVectorArrow3D(PHYSICS_VEC_COLORS.velocity);
-  const p1Arr = createVectorArrow3D(PHYSICS_VEC_COLORS.momentum);
-  const p2Arr = createVectorArrow3D(PHYSICS_VEC_COLORS.momentum);
-  scene.add(v1Arr, v2Arr, p1Arr, p2Arr);
-
-  scenes.airtrack = { scene, camera, bench, glider1, glider2, midCoil, velcro1, velcro2, rubberDamper, steelBtn1, steelBtn2, gateL, gateR, v1Arr, v2Arr, p1Arr, p2Arr };
+  scenes.airtrack = { scene, camera, bench, glider1, glider2, midCoil, velcro1, velcro2, rubberDamper, steelBtn1, steelBtn2, gateL, gateR };
   return scenes.airtrack;
 }
 
@@ -475,43 +500,110 @@ export function renderAirTrack3D(ctx, rect, simData, state, cam, isDark, isExplo
     s.rubberDamper.position.x = 0.43 + padLen * 0.5;
   }
 
-  // Show helical coil spring ONLY in 2B Explosion mode (visible while primed & stays relaxed attached to center!)
+  // Show helical coil spring ONLY in 2B Explosion mode (strictly inside [f1Right, f2Left] gap!)
   s.midCoil.mesh.visible = isExplosion;
   if (isExplosion) {
-    const len = simData.phase === 'primed' ? 0.18 : clamp(gap, 0.18, 0.42);
+    const f1Right = s.glider1.position.x + 0.43;
+    const f2Left = s.glider2.position.x - 0.43;
+    const gapWorld = Math.max(0.08, f2Left - f1Right);
+    const len = simData.phase === 'primed'
+      ? Math.min(0.18, gapWorld)
+      : Math.min(gapWorld, clamp(gapWorld, 0.18, 0.42));
     s.midCoil.updateLength(len);
-    s.midCoil.mesh.position.x = simData.phase === 'primed'
-      ? (s.glider1.position.x + s.glider2.position.x) * 0.5 - len * 0.5
-      : -len * 0.5;
+    const midGap = (f1Right + f2Left) * 0.5;
+    s.midCoil.mesh.position.x = clamp(midGap - len * 0.5, f1Right, f2Left - len);
   }
 
   const layers = state.layers || {};
   const vScale = isExplosion ? 0.26 : 0.24;
   const pScale = 0.095;
 
-  const drawVec = (arr, x, y, z, val, sc, show) => {
-    const dir = val >= 0 ? [1, 0, 0] : [-1, 0, 0];
-    const len = show && Math.abs(val) > 0.05 ? clamp(Math.abs(val) * sc, 0.24, 1.62) : 0;
-    setArrow3D(arr, [x, y, z], dir, len);
-    return len > 0 ? { sx: x + dir[0] * len, sy: y, sz: z } : null;
-  };
-
-  const g1Top = 0.54 + 0.20 * stack1;
-  const g2Top = 0.54 + 0.20 * stack2;
-  const v1Tip = drawVec(s.v1Arr, s.glider1.position.x, g1Top + 0.18, 0, simData.v1, vScale, layers.showVelocityVec !== false);
-  const v2Tip = drawVec(s.v2Arr, s.glider2.position.x, g2Top + 0.18, 0, simData.v2, vScale, layers.showVelocityVec !== false);
-  const p1Tip = drawVec(s.p1Arr, s.glider1.position.x, g1Top + 0.48, 0.12, simData.p1, pScale, layers.showMomentumVec !== false);
-  const p2Tip = drawVec(s.p2Arr, s.glider2.position.x, g2Top + 0.48, 0.12, simData.p2, pScale, layers.showMomentumVec !== false);
-
   positionOrbitCamera(s.camera, [0, 0.30, 0], cam, 6.75, rect, 1.75);
   compositeRetinaWebGL(ctx, renderer, s.scene, s.camera, rect);
 
+  const g1Top = 0.54 + 0.20 * stack1;
+  const g2Top = 0.54 + 0.20 * stack2;
+  const vectors = [];
+  const fbdLabels = [];
+
+  const pushVec = (x, y, z, val, sc, show, kind) => {
+    if (!show || Math.abs(val) <= 0.05) return null;
+    const dir = val >= 0 ? [1, 0, 0] : [-1, 0, 0];
+    const len = clamp(Math.abs(val) * sc, 0.24, 1.62);
+    const vec = projectVec3D(s.camera, rect, [x, y, z], dir, len, { kind, originDot: true });
+    if (vec) vectors.push(vec);
+    return { sx: x + dir[0] * len, sy: y, sz: z };
+  };
+
+  const fbd1 = clamp(0.38 + m1 * 0.055, 0.44, 0.78);
+  const fbd2 = clamp(0.38 + m2 * 0.055, 0.44, 0.78);
+  const gDist = s.glider2.position.x - s.glider1.position.x;
+
+  const pushGliderVec = (isLeft, gx, otherX, yBase, zPos, val, sc, show, kind) => {
+    if (!show || Math.abs(val) <= 0.05) return null;
+    const len = clamp(Math.abs(val) * sc, 0.24, 1.48);
+    const dir = val >= 0 ? [1, 0, 0] : [-1, 0, 0];
+    let sx = gx;
+    if (state.showFBD) {
+      if (isLeft) {
+        if (val < 0) sx = gx - 0.30;
+        else if (gDist > 1.45) sx = gx + 0.30;
+        else sx = gx - 0.28 - len;
+      } else {
+        if (val > 0) sx = gx + 0.30;
+        else if (gDist > 1.45) sx = gx - 0.30;
+        else sx = gx + 0.28 + len;
+      }
+    }
+    const vec = projectVec3D(s.camera, rect, [sx, yBase, zPos], dir, len, { kind, originDot: true });
+    if (vec) vectors.push(vec);
+    return { sx: sx + dir[0] * len, sy: yBase, sz: zPos };
+  };
+
+  const v1Y = state.showFBD ? 0.58 : (g1Top + 0.18);
+  const p1Y = state.showFBD ? 0.88 : (g1Top + 0.50);
+  const v2Y = state.showFBD ? 0.58 : (g2Top + 0.18);
+  const p2Y = state.showFBD ? 0.88 : (g2Top + 0.50);
+  const zV = state.showFBD ? 0.44 : 0;
+  const zP = state.showFBD ? 0.44 : 0.12;
+
+  const v1Tip = pushGliderVec(true, s.glider1.position.x, s.glider2.position.x, v1Y, zV, simData.v1, vScale, layers.showVelocityVec !== false, 'v');
+  const v2Tip = pushGliderVec(false, s.glider2.position.x, s.glider1.position.x, v2Y, zV, simData.v2, vScale, layers.showVelocityVec !== false, 'v');
+  const p1Tip = pushGliderVec(true, s.glider1.position.x, s.glider2.position.x, p1Y, zP, simData.p1, pScale, layers.showMomentumVec !== false, 'p');
+  const p2Tip = pushGliderVec(false, s.glider2.position.x, s.glider1.position.x, p2Y, zP, simData.p2, pScale, layers.showMomentumVec !== false, 'p');
+
+  if (state.showFBD) {
+    const cm1 = [s.glider1.position.x, 0.24, 0.36];
+    const cm2 = [s.glider2.position.x, 0.24, 0.36];
+    const n1 = projectVec3D(s.camera, rect, cm1, [0, 1, 0], fbd1, { kind: 'n', originDot: true, lineWidth: 1.9 });
+    const mg1 = projectVec3D(s.camera, rect, cm1, [0, -1, 0], fbd1, { kind: 'mg', lineWidth: 1.9 });
+    const n2 = projectVec3D(s.camera, rect, cm2, [0, 1, 0], fbd2, { kind: 'n', originDot: true, lineWidth: 1.9 });
+    const mg2 = projectVec3D(s.camera, rect, cm2, [0, -1, 0], fbd2, { kind: 'mg', lineWidth: 1.9 });
+    if (n1) { vectors.push(n1); fbdLabels.push({ text: 'N1', sx: n1.sx1 - 12, sy: n1.sy1, kind: 'n' }); }
+    if (mg1) { vectors.push(mg1); fbdLabels.push({ text: 'm1g', sx: mg1.sx1 - 14, sy: mg1.sy1, kind: 'mg' }); }
+    if (n2) { vectors.push(n2); fbdLabels.push({ text: 'N2', sx: n2.sx1 + 12, sy: n2.sy1, kind: 'n' }); }
+    if (mg2) { vectors.push(mg2); fbdLabels.push({ text: 'm2g', sx: mg2.sx1 + 16, sy: mg2.sy1, kind: 'mg' }); }
+
+    // Newton's 3rd Law pair |F12| === |F21| strictly AT or AFTER contact (never pre-contact!)
+    const inContact = isExplosion
+      ? (simData.phase === 'separated' && simData.springCompress > 0.05)
+      : (simData.phase === 'impact' || (e1d >= 0.99 && simData.tImpact > 0 && simData.tSec >= simData.tImpact && (simData.tSec - simData.tImpact) < 0.04 && (s.glider2.position.x - s.glider1.position.x) <= 0.96));
+    if (inContact) {
+      const fLen = 0.88; // exact equal magnitude even when m1 ≠ m2!
+      const f21 = projectVec3D(s.camera, rect, [s.glider1.position.x + 0.43, 0.24, 0.36], [-1, 0, 0], fLen, { kind: 'f', originDot: true, lineWidth: 2.3 });
+      const f12 = projectVec3D(s.camera, rect, [s.glider2.position.x - 0.43, 0.24, 0.36], [1, 0, 0], fLen, { kind: 'f', originDot: true, lineWidth: 2.3 });
+      if (f21) { vectors.push(f21); fbdLabels.push({ text: 'F21', sx: f21.sx1 - 14, sy: f21.sy1 - 10, kind: 'f' }); }
+      if (f12) { vectors.push(f12); fbdLabels.push({ text: 'F12', sx: f12.sx1 + 14, sy: f12.sy1 - 10, kind: 'f' }); }
+    }
+  }
+
   return {
     rendered: true,
+    vectors,
+    fbdLabels,
     anchors: {
       g1: projectPoint(s.camera, rect, s.glider1.position.x, -0.52, 0.40),
       g2: projectPoint(s.camera, rect, s.glider2.position.x, -0.52, 0.40),
-      // v label anchored strictly BELOW green v shaft; p label strictly ABOVE cyan p shaft!
       v1: v1Tip ? projectPoint(s.camera, rect, v1Tip.sx, v1Tip.sy - 0.12, v1Tip.sz) : null,
       v2: v2Tip ? projectPoint(s.camera, rect, v2Tip.sx, v2Tip.sy - 0.12, v2Tip.sz) : null,
       p1: p1Tip ? projectPoint(s.camera, rect, p1Tip.sx, p1Tip.sy + 0.18, p1Tip.sz) : null,
@@ -593,13 +685,7 @@ function getBilliardScene(renderer) {
   rightAngleMark.visible = false;
   scene.add(rightAngleMark);
 
-  const v1Arr = createVectorArrow3D(PHYSICS_VEC_COLORS.velocity, 0.03, 0.075, 0.2);
-  const v2Arr = createVectorArrow3D(PHYSICS_VEC_COLORS.velocity, 0.03, 0.075, 0.2);
-  const p1Arr = createVectorArrow3D(PHYSICS_VEC_COLORS.momentum, 0.026, 0.068, 0.18);
-  const p2Arr = createVectorArrow3D(PHYSICS_VEC_COLORS.momentum, 0.026, 0.068, 0.18);
-  scene.add(v1Arr, v2Arr, p1Arr, p2Arr);
-
-  scenes.billiard = { scene, camera, bench, table, surfaceMat, ball1, ball2, aimLine, aimRing, traj1Line, traj2Line, rightAngleMark, v1Arr, v2Arr, p1Arr, p2Arr };
+  scenes.billiard = { scene, camera, bench, table, surfaceMat, ball1, ball2, aimLine, aimRing, traj1Line, traj2Line, rightAngleMark };
   return scenes.billiard;
 }
 
@@ -633,27 +719,6 @@ export function renderBilliard2DTable3D(ctx, rect, simData, state, cam, isDark) 
   s.aimRing.visible = simData.phase === 'approach';
 
   const layers = state.layers || {};
-  // Parallel lateral offset separates green v shaft & cyan p shaft so they never overlap!
-  const setVec2 = (arr, ox, oz, y, vx, vz, sc, lateralOffset, show) => {
-    const mag = Math.hypot(vx, vz);
-    const len = show && mag > 0.08 ? clamp(mag * sc, 0.25, 1.95) : 0;
-    if (len <= 0) {
-      setArrow3D(arr, [ox, y, oz], [1, 0, 0], 0);
-      return null;
-    }
-    const ux = vx / mag;
-    const uz = vz / mag;
-    const sx = ox + (-uz) * lateralOffset;
-    const sz = oz + ux * lateralOffset;
-    setArrow3D(arr, [sx, y, sz], [ux, 0, uz], len);
-    return { x: sx + ux * len, z: sz + uz * len, y };
-  };
-
-  const t1v = setVec2(s.v1Arr, s.ball1.position.x, s.ball1.position.z, r + 0.08, simData.v1x, simData.v1z, 0.32, -0.09, layers.showVelocityVec !== false);
-  const t2v = setVec2(s.v2Arr, s.ball2.position.x, s.ball2.position.z, r + 0.08, simData.v2x, simData.v2z, 0.32, -0.09, layers.showVelocityVec !== false);
-  setVec2(s.p1Arr, s.ball1.position.x, s.ball1.position.z, r + 0.24, simData.v1x * sol.m1, simData.v1z * sol.m1, 0.25, 0.09, layers.showMomentumVec !== false);
-  setVec2(s.p2Arr, s.ball2.position.x, s.ball2.position.z, r + 0.24, simData.v2x * sol.m2, simData.v2z * sol.m2, 0.25, 0.09, layers.showMomentumVec !== false);
-
   // Dashed post-collision trajectory rays intersecting at Ball 1's exact impact center (contactX1, contactZ1)
   const ix = simData.contactX1 ?? simData.contactX;
   const iz = simData.contactZ1 ?? simData.contactZ;
@@ -692,11 +757,65 @@ export function renderBilliard2DTable3D(ctx, rect, simData, state, cam, isDark) 
     s.rightAngleMark.visible = false;
   }
 
-  positionOrbitCamera(s.camera, [0, 0.08, 0], { yawDeg: cam.yawDeg ?? -6, pitchDeg: cam.pitchDeg ?? 52, zoom: cam.zoom ?? 1.0 }, 5.7, rect, 1.65);
+  const aspectScale3A = rect.w / Math.max(1, rect.h) < 1.1 ? 1.16 : 1.0;
+  positionOrbitCamera(s.camera, [0, 0.08, 0], { yawDeg: cam.yawDeg ?? -6, pitchDeg: cam.pitchDeg ?? 52, zoom: cam.zoom ?? 1.0 }, 5.7 * aspectScale3A, rect, 1.65);
   compositeRetinaWebGL(ctx, renderer, s.scene, s.camera, rect);
+
+  const vectors = [];
+  const fbdLabels = [];
+  const pushVec2 = (ox, oz, y, vx, vz, sc, lateralOffset, show, kind) => {
+    const mag = Math.hypot(vx, vz);
+    if (!show || mag <= 0.08) return null;
+    const len = clamp(mag * sc, 0.25, 1.95);
+    const ux = vx / mag;
+    const uz = vz / mag;
+    const sx = ox + (-uz) * lateralOffset;
+    const sz = oz + ux * lateralOffset;
+    const vec = projectVec3D(s.camera, rect, [sx, y, sz], [ux, 0, uz], len, { kind, originDot: true });
+    if (vec) vectors.push(vec);
+    return { x: sx + ux * len, z: sz + uz * len, y };
+  };
+
+  const t1v = pushVec2(s.ball1.position.x, s.ball1.position.z, r + 0.08, simData.v1x, simData.v1z, 0.32, -0.09, layers.showVelocityVec !== false, 'v');
+  const t2v = pushVec2(s.ball2.position.x, s.ball2.position.z, r + 0.08, simData.v2x, simData.v2z, 0.32, -0.09, layers.showVelocityVec !== false, 'v');
+  pushVec2(s.ball1.position.x, s.ball1.position.z, r + 0.24, simData.v1x * sol.m1, simData.v1z * sol.m1, 0.25, 0.09, layers.showMomentumVec !== false, 'p');
+  pushVec2(s.ball2.position.x, s.ball2.position.z, r + 0.24, simData.v2x * sol.m2, simData.v2z * sol.m2, 0.25, 0.09, layers.showMomentumVec !== false, 'p');
+
+  const topViewFbdAnchors = [];
+  if (state.showFBD) {
+    if ((cam.pitchDeg ?? 52) >= 50) {
+      const a1 = projectPoint(s.camera, rect, s.ball1.position.x - 0.56, r, s.ball1.position.z + 0.42);
+      const a2 = projectPoint(s.camera, rect, s.ball2.position.x + 0.56, r, s.ball2.position.z + 0.42);
+      if (a1) topViewFbdAnchors.push(a1);
+      if (a2) topViewFbdAnchors.push(a2);
+    } else {
+      const fbd1 = clamp(0.42 + sol.m1 * 0.14, 0.46, 0.90);
+      const fbd2 = clamp(0.42 + sol.m2 * 0.14, 0.46, 0.90);
+      const n1 = projectVec3D(s.camera, rect, [s.ball1.position.x, r, s.ball1.position.z], [0, 1, 0], fbd1, { kind: 'n', originDot: true, lineWidth: 1.9 });
+      const mg1 = projectVec3D(s.camera, rect, [s.ball1.position.x, r, s.ball1.position.z], [0, -1, 0], fbd1, { kind: 'mg', lineWidth: 1.9 });
+      const n2 = projectVec3D(s.camera, rect, [s.ball2.position.x, r, s.ball2.position.z], [0, 1, 0], fbd2, { kind: 'n', originDot: true, lineWidth: 1.9 });
+      const mg2 = projectVec3D(s.camera, rect, [s.ball2.position.x, r, s.ball2.position.z], [0, -1, 0], fbd2, { kind: 'mg', lineWidth: 1.9 });
+      if (n1) { vectors.push(n1); fbdLabels.push({ text: 'N1', sx: n1.sx1 + 12, sy: n1.sy1, kind: 'n' }); }
+      if (mg1) { vectors.push(mg1); fbdLabels.push({ text: 'm1g', sx: mg1.sx1 + 14, sy: mg1.sy1, kind: 'mg' }); }
+      if (n2) { vectors.push(n2); fbdLabels.push({ text: 'N2', sx: n2.sx1 + 12, sy: n2.sy1, kind: 'n' }); }
+      if (mg2) { vectors.push(mg2); fbdLabels.push({ text: 'm2g', sx: mg2.sx1 + 14, sy: mg2.sy1, kind: 'mg' }); }
+    }
+
+    // Equal-and-opposite contact impulse pair strictly AT or AFTER contact (never pre-contact!)
+    if (simData.tImpact > 0 && simData.tSec >= simData.tImpact && (simData.tSec - simData.tImpact) < 0.045) {
+      const fLen = 0.85;
+      const f21 = projectVec3D(s.camera, rect, [simData.contactX, r, simData.contactZ], [-sol.nx, 0, -sol.nz], fLen, { kind: 'f', originDot: true, lineWidth: 2.3 });
+      const f12 = projectVec3D(s.camera, rect, [simData.contactX, r, simData.contactZ], [sol.nx, 0, sol.nz], fLen, { kind: 'f', originDot: true, lineWidth: 2.3 });
+      if (f21) { vectors.push(f21); fbdLabels.push({ text: 'F21', sx: f21.sx1 - 12, sy: f21.sy1 - 10, kind: 'f' }); }
+      if (f12) { vectors.push(f12); fbdLabels.push({ text: 'F12', sx: f12.sx1 + 12, sy: f12.sy1 - 10, kind: 'f' }); }
+    }
+  }
 
   return {
     rendered: true,
+    vectors,
+    fbdLabels,
+    topViewFbdAnchors,
     anchors: {
       b1: projectPoint(s.camera, rect, s.ball1.position.x, r + 0.36, s.ball1.position.z),
       b2: projectPoint(s.camera, rect, s.ball2.position.x, r + 0.36, s.ball2.position.z),
@@ -757,7 +876,6 @@ function getCradleScene(renderer) {
   const ropeL = 1.78;
   const balls = [];
   const wires = [];
-  const arrows = [];
   for (let i = 0; i < 5; i += 1) {
     const x0 = (i - 2) * (ballR * 2 + 0.008);
     const mesh = new THREE.Mesh(new THREE.SphereGeometry(ballR, 36, 28), chromeMat);
@@ -774,13 +892,9 @@ function getCradleScene(renderer) {
     const wl = new THREE.Line(wg, wireMat);
     scene.add(wl);
     wires.push(wl);
-
-    const arr = createVectorArrow3D(PHYSICS_VEC_COLORS.velocity, 0.025, 0.065, 0.16);
-    scene.add(arr);
-    arrows.push(arr);
   }
 
-  scenes.cradle = { scene, camera, bench, balls, wires, arrows, barY, ropeL, ballR };
+  scenes.cradle = { scene, camera, bench, balls, wires, barY, ropeL, ballR };
   return scenes.cradle;
 }
 
@@ -794,7 +908,6 @@ export function renderNewtonsCradle3D(ctx, rect, simData, state, cam, isDark = t
 
   for (let i = 0; i < 5; i += 1) {
     const ang = simData.angles[i] || 0;
-    const vel = simData.vels[i] || 0;
     const b = s.balls[i];
     const bx = b.x0 + Math.sin(ang) * b.ropeL;
     const by = b.barY - Math.cos(ang) * b.ropeL;
@@ -803,18 +916,49 @@ export function renderNewtonsCradle3D(ctx, rect, simData, state, cam, isDark = t
     const wp = s.wires[i].geometry.attributes.position;
     wp.setXYZ(1, bx, by, 0);
     wp.needsUpdate = true;
-
-    const len = showV && Math.abs(vel) > 0.12 ? clamp(Math.abs(vel) * 0.25, 0.22, 1.35) : 0;
-    const dir = vel >= 0 ? [Math.cos(ang), Math.sin(ang), 0] : [-Math.cos(ang), -Math.sin(ang), 0];
-    setArrow3D(s.arrows[i], [bx, by - 0.34 - (i % 2) * 0.07, 0], dir, len);
   }
 
-  const dist = state.cradleMode === 'hypothetical-wrong' ? 5.65 : 5.05;
+  const aspectScale3B = rect.w / Math.max(1, rect.h) < 1.1 ? 1.16 : 1.0;
+  const dist = (state.cradleMode === 'hypothetical-wrong' ? 5.65 : 5.05) * aspectScale3B;
   positionOrbitCamera(s.camera, [0, 0.06, 0], cam, dist, rect, 1.55);
   compositeRetinaWebGL(ctx, renderer, s.scene, s.camera, rect);
 
+  const vectors = [];
+  const fbdLabels = [];
+  const sol = simData.solution;
+  for (let i = 0; i < 5; i += 1) {
+    const ang = simData.angles[i] || 0;
+    const vel = simData.vels[i] || 0;
+    const bx = s.balls[i].mesh.position.x;
+    const by = s.balls[i].mesh.position.y;
+    if (showV && Math.abs(vel) > 0.12) {
+      const len = clamp(Math.abs(vel) * 0.25, 0.22, 1.35);
+      const dir = vel >= 0 ? [Math.cos(ang), Math.sin(ang), 0] : [-Math.cos(ang), -Math.sin(ang), 0];
+      const vec = projectVec3D(s.camera, rect, [bx, by - 0.34 - (i % 2) * 0.07, 0], dir, len, { kind: 'v', originDot: true });
+      if (vec) vectors.push(vec);
+    }
+  }
+  // Exact centripetal tension FBD on outermost moving ball (clamped strictly below crossbar!)
+  if (state.showFBD) {
+    const idx = simData.activeSide === 'right' ? 4 : 0;
+    const ang = simData.angles[idx] || 0;
+    const vel = simData.vels[idx] || 0;
+    const bx = s.balls[idx].mesh.position.x;
+    const by = s.balls[idx].mesh.position.y;
+    const mg = sol.ballMassKg * 9.81;
+    const T = mg * Math.cos(ang) + (sol.ballMassKg * vel * vel) / sol.ropeLengthM;
+    const maxLen3B = s.ropeL - 0.16;
+    const nScale = Math.min(0.72 / Math.max(0.1, mg), maxLen3B / Math.max(0.1, Math.max(T, mg)));
+    const tVec = projectVec3D(s.camera, rect, [bx, by, 0.26], [-Math.sin(ang), Math.cos(ang), 0], Math.max(0.2, T * nScale), { kind: 't', originDot: true, lineWidth: 2.1 });
+    const mgVec = projectVec3D(s.camera, rect, [bx, by, 0.26], [0, -1, 0], mg * nScale, { kind: 'mg', lineWidth: 2.0 });
+    if (tVec) { vectors.push(tVec); fbdLabels.push({ text: 'T', sx: tVec.sx1 + 10, sy: tVec.sy1, kind: 't' }); }
+    if (mgVec) { vectors.push(mgVec); fbdLabels.push({ text: 'mg', sx: mgVec.sx1 + 14, sy: mgVec.sy1, kind: 'mg' }); }
+  }
+
   return {
     rendered: true,
+    vectors,
+    fbdLabels,
     anchors: {
       top: projectPoint(s.camera, rect, 0, s.barY + 0.36, 0),
       leftBall: projectPoint(s.camera, rect, s.balls[0].mesh.position.x, s.balls[0].mesh.position.y - 0.42, 0),
@@ -913,11 +1057,7 @@ function getBallisticScene(renderer) {
   const laser = new THREE.Line(laserGeo, new THREE.LineBasicMaterial({ color: 0x38bdf8 }));
   scene.add(laser);
 
-  const vArrow = createVectorArrow3D(PHYSICS_VEC_COLORS.velocity);
-  const pArrow = createVectorArrow3D(PHYSICS_VEC_COLORS.momentum);
-  scene.add(vArrow, pArrow);
-
-  scenes.ballistic = { scene, camera, bench, pivotX: 0.35, baseY, postL, postR, crossBar, proScale, block, bullet, heatMat, wire, laser, vArrow, pArrow };
+  scenes.ballistic = { scene, camera, bench, pivotX: 0.35, baseY, postL, postR, crossBar, proScale, block, bullet, heatMat, wire, laser };
   return scenes.ballistic;
 }
 
@@ -974,6 +1114,11 @@ export function renderBallisticPendulum3D(ctx, rect, simData, state, cam, isDark
 
   const layers = state.layers || {};
   const isFlight = simData.phase === 'flight';
+  positionOrbitCamera(s.camera, [0.1, 0.28, 0], cam, 5.85, rect, 1.65);
+  compositeRetinaWebGL(ctx, renderer, s.scene, s.camera, rect);
+
+  const vectors = [];
+  const fbdLabels = [];
   let vTip = null;
   let pTip = null;
   if (isFlight) {
@@ -984,10 +1129,16 @@ export function renderBallisticPendulum3D(ctx, rect, simData, state, cam, isDark
     const rawVLen = clamp(sol.bulletSpeedMs / 340, 0.42, 1.35);
     const vLen = layers.showVelocityVec !== false ? Math.min(rawVLen, maxAhead) : 0;
     const pLen = layers.showMomentumVec !== false ? Math.min(clamp(Math.abs(simData.pNow) * 0.18, 0.24, 1.25), maxAhead) : 0;
-    setArrow3D(s.vArrow, [bullX, s.baseY + 0.24, 0.12], [1, 0, 0], vLen);
-    setArrow3D(s.pArrow, [bullX, s.baseY + 0.46, -0.10], [1, 0, 0], pLen);
-    if (vLen > 0.1) vTip = [bullX + vLen, s.baseY + 0.24, 0.12];
-    if (pLen > 0.1) pTip = [bullX + pLen, s.baseY + 0.46, -0.10];
+    if (vLen > 0.1) {
+      const vv = projectVec3D(s.camera, rect, [bullX, s.baseY + 0.24, 0.12], [1, 0, 0], vLen, { kind: 'v', originDot: true });
+      if (vv) vectors.push(vv);
+      vTip = [bullX + vLen, s.baseY + 0.24, 0.12];
+    }
+    if (pLen > 0.1) {
+      const pv = projectVec3D(s.camera, rect, [bullX, s.baseY + 0.46, -0.10], [1, 0, 0], pLen, { kind: 'p', originDot: true });
+      if (pv) vectors.push(pv);
+      pTip = [bullX + pLen, s.baseY + 0.46, -0.10];
+    }
   } else {
     // Exact circular-arc tangent vectors (cos θ, sin θ) strictly 90° perpendicular to rope!
     const sign = simData.vBlock >= 0 ? 1 : -1;
@@ -1002,17 +1153,52 @@ export function renderBallisticPendulum3D(ctx, rect, simData, state, cam, isDark
     const pLen = layers.showMomentumVec !== false && Math.abs(simData.pNow) > 0.12
       ? clamp(Math.abs(simData.pNow) * 0.18, 0.24, 1.35)
       : 0;
-    setArrow3D(s.vArrow, vPos, tDir, vLen);
-    setArrow3D(s.pArrow, pPos, tDir, pLen);
-    if (vLen > 0.1) vTip = [vPos[0] + tDir[0] * vLen, vPos[1] + tDir[1] * vLen, vPos[2]];
-    if (pLen > 0.1) pTip = [pPos[0] + tDir[0] * pLen, pPos[1] + tDir[1] * pLen, pPos[2]];
+    if (vLen > 0.1) {
+      const vv = projectVec3D(s.camera, rect, vPos, tDir, vLen, { kind: 'v', originDot: true });
+      if (vv) vectors.push(vv);
+      vTip = [vPos[0] + tDir[0] * vLen, vPos[1] + tDir[1] * vLen, vPos[2]];
+    }
+    if (pLen > 0.1) {
+      const pv = projectVec3D(s.camera, rect, pPos, tDir, pLen, { kind: 'p', originDot: true });
+      if (pv) vectors.push(pv);
+      pTip = [pPos[0] + tDir[0] * pLen, pPos[1] + tDir[1] * pLen, pPos[2]];
+    }
   }
 
-  positionOrbitCamera(s.camera, [0.1, 0.28, 0], cam, 5.85, rect, 1.65);
-  compositeRetinaWebGL(ctx, renderer, s.scene, s.camera, rect);
+  // Exact centripetal tension FBD: T = M_tot*g*cosθ + M_tot*V²/L (clamped below pivot!)
+  if (state.showFBD) {
+    const mTot = simData.embedded ? sol.totalMassKg : sol.blockMassKg;
+    const mg = mTot * sol.g;
+    const vNow = simData.embedded ? simData.vBlock : 0;
+    const T = mg * Math.cos(ang) + (mTot * vNow * vNow) / sol.ropeLengthM;
+    const maxLen4 = visRopeL - 0.16;
+    const nScale = Math.min(0.78 / Math.max(0.5, mg), maxLen4 / Math.max(0.5, Math.max(T, mg)));
+    const mLabel = simData.embedded ? '(m+M)g' : 'Mg';
+    const tVec = projectVec3D(s.camera, rect, [bx, by, 0.34], [-Math.sin(ang), Math.cos(ang), 0], Math.max(0.2, T * nScale), { kind: 't', originDot: true, lineWidth: 2.2 });
+    const mgVec = projectVec3D(s.camera, rect, [bx, by, 0.34], [0, -1, 0], mg * nScale, { kind: 'mg', lineWidth: 2.1 });
+    if (tVec) { vectors.push(tVec); fbdLabels.push({ text: 'T', sx: tVec.sx1 + 10, sy: tVec.sy1, kind: 't' }); }
+    if (mgVec) { vectors.push(mgVec); fbdLabels.push({ text: mLabel, sx: mgVec.sx1 + 22, sy: mgVec.sy1, kind: 'mg' }); }
+    if (Math.abs(ang) > 0.06) {
+      const sgn = ang >= 0 ? 1 : -1;
+      const radComp = mg * Math.cos(ang) * nScale;
+      const tanComp = mg * Math.sin(ang) * nScale;
+      const cVec = projectVec3D(s.camera, rect, [bx, by, 0.34], [Math.sin(ang), -Math.cos(ang), 0], Math.abs(radComp), { kind: 'mg', dashed: true, lineWidth: 1.4 });
+      const sVec = projectVec3D(s.camera, rect, [bx, by, 0.34], [-Math.cos(ang) * sgn, -Math.sin(ang) * sgn, 0], Math.abs(tanComp), { kind: 'mg', dashed: true, lineWidth: 1.4 });
+      if (cVec) {
+        vectors.push(cVec);
+        fbdLabels.push({ text: `${mLabel} cosθ`, sx: cVec.sx1 + 18 * sgn, sy: cVec.sy1 + 6, kind: 'mg' });
+      }
+      if (sVec) {
+        vectors.push(sVec);
+        fbdLabels.push({ text: `${mLabel} sinθ`, sx: sVec.sx1 - 18 * sgn, sy: sVec.sy1 + 6, kind: 'mg' });
+      }
+    }
+  }
 
   return {
     rendered: true,
+    vectors,
+    fbdLabels,
     anchors: {
       block: projectPoint(s.camera, rect, bx, by - 0.44, 0),
       bullet: !simData.embedded ? projectPoint(s.camera, rect, s.bullet.position.x, s.bullet.position.y + 0.36, 0) : null,

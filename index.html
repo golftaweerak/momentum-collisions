@@ -6,12 +6,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="color-scheme" content="light dark">
   <meta name="theme-color" content="#060b19">
-  <meta name="description" content="ห้องปฏิบัติการจำลองโมเมนตัม แรงดล โซนยุบตัว การชน 1 มิติ 2 มิติ เปลลูกตุ้มนิวตัน และลูกตุ้มขีปนศาสตร์ 3 มิติ (สสวท. ม.4 เล่ม 2 บทที่ 6 & สอวน.)">
+  <meta name="description" content="ห้องปฏิบัติการจำลองโมเมนตัม แรงดล โซนยุบตัว การชน 1 มิติ 2 มิติ เปลลูกตุ้มนิวตัน และลูกตุ้มขีปนศาสตร์ 3 มิติ">
   <title>โมเมนตัมและการชน 3 มิติ — Momentum &amp; Collisions Lab</title>
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" type="image/svg+xml" href="./assets/icon.svg">
   <link rel="stylesheet" href="./share/aurora-shell.css?v=10">
-  <link rel="stylesheet" href="./styles/main.css?v=8">
+  <link rel="stylesheet" href="./styles/main.css?v=11">
 </head>
 
 <body class="mc-stage-view">
@@ -210,15 +210,15 @@
           <div class="gg-rpg-card mc-card mc-subview-group" data-param-subview="2B" hidden>
             <h3 class="mc-card-title">การดีดตัวแยกส่วน (ระเบิด 1D)</h3>
             <div class="mc-field">
-              <div class="mc-field-head"><label for="slExpM1">มวลก้อนซ้าย (m1)</label><span class="mc-val" id="slExpM1Val">2.0 kg</span></div>
+              <div class="mc-field-head"><label for="slExpM1">มวลก้อนซ้าย (<span data-latex="m_1">m₁</span>)</label><span class="mc-val" id="slExpM1Val">2.0 kg</span></div>
               <input type="range" id="slExpM1" min="0.5" max="10" step="0.5" value="2.0">
             </div>
             <div class="mc-field">
-              <div class="mc-field-head"><label for="slExpM2">มวลก้อนขวา (m2)</label><span class="mc-val" id="slExpM2Val">6.0 kg</span></div>
+              <div class="mc-field-head"><label for="slExpM2">มวลก้อนขวา (<span data-latex="m_2">m₂</span>)</label><span class="mc-val" id="slExpM2Val">6.0 kg</span></div>
               <input type="range" id="slExpM2" min="0.5" max="10" step="0.5" value="6.0">
             </div>
             <div class="mc-field">
-              <div class="mc-field-head"><label for="slSpringE">พลังงานสปริง (E)</label><span class="mc-val" id="slSpringEVal">24 J</span></div>
+              <div class="mc-field-head"><label for="slSpringE">พลังงานสปริง (<span data-latex="E">E</span>)</label><span class="mc-val" id="slSpringEVal">24 J</span></div>
               <input type="range" id="slSpringE" min="4" max="80" step="2" value="24">
             </div>
           </div>
@@ -235,11 +235,11 @@
               <input type="range" id="slU1_2d" min="1.5" max="8.0" step="0.5" value="4.5">
             </div>
             <div class="mc-field">
-              <div class="mc-field-head"><label for="slM1_2d">มวลลูก 1 (m1)</label><span class="mc-val" id="slM1_2dVal">1.0 kg</span></div>
+              <div class="mc-field-head"><label for="slM1_2d">มวลลูก 1 (<span data-latex="m_1">m₁</span>)</label><span class="mc-val" id="slM1_2dVal">1.0 kg</span></div>
               <input type="range" id="slM1_2d" min="0.5" max="5" step="0.5" value="1.0">
             </div>
             <div class="mc-field">
-              <div class="mc-field-head"><label for="slM2_2d">มวลลูก 2 (m2)</label><span class="mc-val" id="slM2_2dVal">1.0 kg</span></div>
+              <div class="mc-field-head"><label for="slM2_2d">มวลลูก 2 (<span data-latex="m_2">m₂</span>)</label><span class="mc-val" id="slM2_2dVal">1.0 kg</span></div>
               <input type="range" id="slM2_2d" min="0.5" max="5" step="0.5" value="1.0">
             </div>
             <div class="mc-field">
@@ -268,7 +268,7 @@
           <div class="gg-rpg-card mc-card mc-subview-group" data-param-subview="4" hidden>
             <h3 class="mc-card-title">ลูกตุ้มขีปนศาสตร์ (2 ช่วง)</h3>
             <div class="mc-field">
-              <div class="mc-field-head"><label for="slBulletMass">มวลกระสุน (m)</label><span class="mc-val" id="slBulletMassVal">20 g</span></div>
+              <div class="mc-field-head"><label for="slBulletMass">มวลกระสุน (<span data-latex="m">m</span>)</label><span class="mc-val" id="slBulletMassVal">20 g</span></div>
               <input type="range" id="slBulletMass" min="5" max="80" step="5" value="20">
             </div>
             <div class="mc-field">
@@ -276,7 +276,7 @@
               <input type="range" id="slBlockMass" min="0.5" max="5" step="0.02" value="1.98">
             </div>
             <div class="mc-field">
-              <div class="mc-field-head"><label for="slBulletSpeed">ความเร็วกระสุน (u)</label><span class="mc-val" id="slBulletSpeedVal">300 m/s</span></div>
+              <div class="mc-field-head"><label for="slBulletSpeed">ความเร็วกระสุน (<span data-latex="u">u</span>)</label><span class="mc-val" id="slBulletSpeedVal">300 m/s</span></div>
               <input type="range" id="slBulletSpeed" min="100" max="550" step="10" value="300">
             </div>
             <div class="mc-field">
@@ -317,6 +317,10 @@
               <span>แสดงป้ายกำกับรอง</span>
               <input type="checkbox" id="chkShowSecondary" checked>
             </label>
+            <label class="mc-switch-row" for="chkShowFbd">
+              <span>แผนภาพแรงอิสระ (FBD)</span>
+              <input type="checkbox" id="chkShowFbd">
+            </label>
             <label class="mc-switch-row" for="chkShowMechBar">
               <span>แสดงกล่องสรุปกลไก</span>
               <input type="checkbox" id="chkShowMechBar" checked>
@@ -337,12 +341,14 @@
 
       <div class="mc-stage-top">
         <div class="mc-toolbar-pill" id="mcSubViewBar" role="group" aria-label="มุมมองย่อย"></div>
-        <div class="mc-toolbar-pill">
-          <button type="button" class="mc-chip-btn" id="mcMechToggleBtn" aria-pressed="true" title="เปิดหรือปิดแถบสรุปกลไก">สรุปกลไก</button>
+        <div class="mc-toolbar-pill mc-view-pill" role="group" aria-label="รูปแบบการแสดงภาพ">
+          <button type="button" class="mc-chip-btn is-active" id="mcView3dBtn" data-view-mode="3d" aria-pressed="true">3 มิติ</button>
+          <button type="button" class="mc-chip-btn" id="mcViewDiagramBtn" data-view-mode="diagram" aria-pressed="false">Diagram</button>
+          <button type="button" class="mc-chip-btn" id="mcViewCompareBtn" data-view-mode="compare" aria-pressed="false">เทียบคู่</button>
+          <span class="mc-sep" aria-hidden="true"></span>
+          <button type="button" class="mc-chip-btn" id="mcFbdBtn" aria-pressed="false" title="เปิดหรือปิดแผนภาพแรงอิสระ (FBD)">FBD</button>
           <span class="mc-sep" aria-hidden="true"></span>
           <button type="button" class="mc-chip-btn" id="mcDisplayBtn" aria-expanded="false" aria-controls="mcDisplayPopover">แสดงผล</button>
-          <span class="mc-sep mc-split-btn" aria-hidden="true"></span>
-          <button type="button" class="mc-chip-btn mc-split-btn" id="mcSplitBtn" aria-pressed="false">จอคู่ 50:50</button>
         </div>
       </div>
 
@@ -385,7 +391,7 @@
             <button type="button" class="mc-mini-tab" id="mcMiniTabCurve" data-mini-view="curve" role="tab" aria-selected="false">กราฟเส้น</button>
           </div>
           <div class="mc-mini-actions">
-            <button type="button" class="mc-mini-icon-btn" id="mcMiniExpandBtn" title="ขยายดูแบบจอคู่ 50:50" aria-label="ขยายกราฟ">ขยาย</button>
+            <button type="button" class="mc-mini-icon-btn mc-split-btn" id="mcSplitBtn" aria-pressed="false" title="ขยายดูกราฟแบบจอคู่ 50:50" aria-label="ขยายกราฟ">ขยาย</button>
             <button type="button" class="mc-mini-icon-btn" id="mcMiniCollapseBtn" title="พับหรือกางกราฟจิ๋ว" aria-label="พับกราฟ">พับ</button>
           </div>
         </div>
@@ -412,7 +418,7 @@
 
     <section id="panelCharts" class="mc-charts-panel" hidden aria-label="กราฟวิเคราะห์ข้อมูลสด">
       <div class="mc-charts-header">
-        <h2>กราฟวิเคราะห์โมเมนตัมและการชน (สสวท. ม.4 / สอวน.)</h2>
+        <h2>กราฟวิเคราะห์โมเมนตัมและการชน</h2>
         <p>ปรับตัวแปรในแผงควบคุมเพื่อเปรียบเทียบผลรวมโมเมนตัม พลังงานจลน์ พลังงานสูญเสีย กราฟ F-t มุมแยกตัว 2 มิติ และความสูงลูกตุ้มขีปนศาสตร์</p>
       </div>
       <div class="mc-chart-grid">
@@ -471,10 +477,18 @@
       <span>ป้ายกำกับรอง</span>
       <input type="checkbox" id="popShowSecondary" checked>
     </label>
+    <label class="mc-switch-row" for="popShowFbd">
+      <span>แผนภาพแรงอิสระ (FBD)</span>
+      <input type="checkbox" id="popShowFbd">
+    </label>
     <label class="mc-switch-row" for="popShowMechBar">
       <span>กล่องสรุปกลไก</span>
       <input type="checkbox" id="popShowMechBar" checked>
     </label>
+    <div class="mc-pop-actions">
+      <button type="button" class="mc-mini-btn" id="mcMechToggleBtn" aria-pressed="true">ซ่อน/แสดงสรุปกลไก</button>
+      <button type="button" class="mc-mini-btn is-accent" id="btnExportDiagramPng" hidden>ส่งออก Diagram PNG</button>
+    </div>
   </div>
 
   <dialog id="guideDialog" class="mc-guide-dialog" aria-labelledby="guideTitle">
@@ -491,7 +505,7 @@
 
   <script type="module">
     import { initAuroraSidebar, toggleColorMode } from './share/aurora-sidebar.js?v=10';
-    import { initMomentumCollisionsApp } from './js/app.js?v=8';
+    import { initMomentumCollisionsApp } from './js/app.js?v=11';
     initMomentumCollisionsApp({ initAuroraSidebar, toggleColorMode });
   </script>
 </body>
