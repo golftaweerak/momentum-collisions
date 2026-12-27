@@ -5,26 +5,26 @@
  * Mode 3A aim-line drag, 8 Missions, 10 Scenarios, Split 50:50 & Offline PWA.
  */
 
-import { WALL_PRESETS, computeImpulseSummary, evaluateImpulseTimeline } from './core/physics-impulse.js?v=15';
-import { PRESETS_1D, solveCollision1D, evaluateAirTrackAt, solveExplosion1D } from './core/physics-collision1d.js?v=15';
-import { solveCollision2D, evaluateCollision2DAt, solveNewtonsCradle } from './core/physics-collision2d.js?v=15';
-import { solveBallisticPendulum, evaluateBallisticAt } from './core/physics-ballistic.js?v=15';
-import { QUICK_SCENARIOS, getActiveParamSubview, computeDynamicMechanismSummary, MC_BRIDGE_SCHEMA } from './core/scenarios.js?v=15';
-import { LAB_MISSIONS, evaluateMission } from './core/missions.js?v=15';
-import { renderOfflineStaticMath, renderOfflineMixedHtml, renderOfflineTexToHtml } from './core/math-render.js?v=15';
+import { WALL_PRESETS, computeImpulseSummary, evaluateImpulseTimeline } from './core/physics-impulse.js?v=16';
+import { PRESETS_1D, solveCollision1D, evaluateAirTrackAt, solveExplosion1D } from './core/physics-collision1d.js?v=16';
+import { solveCollision2D, evaluateCollision2DAt, solveNewtonsCradle } from './core/physics-collision2d.js?v=16';
+import { solveBallisticPendulum, evaluateBallisticAt } from './core/physics-ballistic.js?v=16';
+import { QUICK_SCENARIOS, getActiveParamSubview, computeDynamicMechanismSummary, MC_BRIDGE_SCHEMA } from './core/scenarios.js?v=16';
+import { LAB_MISSIONS, evaluateMission } from './core/missions.js?v=16';
+import { renderOfflineStaticMath, renderOfflineMixedHtml, renderOfflineTexToHtml } from './core/math-render.js?v=16';
 import { drawStaticBackdrop, getDefaultPhysicsLayers } from '../share/realworld/physics-lab-core.js?v=10';
 import { G_DEFAULT } from '../share/realworld/physics-solvers.js?v=10';
 import { parseSimBridgeParams } from '../share/sim-bridge.js?v=10';
 import { attachSharedLabControls } from '../share/physics-lab-shell.js?v=10';
 import { applyExternalThemeSync } from '../share/aurora-sidebar.js?v=10';
-import { renderMode1Impulse, getLastImpulseScrubberRect, drawImpulseForceGraph } from './render/mode1-impulse.js?v=15';
-import { renderMode2Collision1D } from './render/mode2-collision1d.js?v=15';
-import { renderMode3Collision2D, getLastBilliardAimHandle } from './render/mode3-collision2d.js?v=15';
-import { renderMode4Ballistic, drawBallisticDiagnosticPanel } from './render/mode4-ballistic.js?v=15';
-import { renderModeDiagram2D, getLastDiagramAimHandle } from './render/diagram-2d.js?v=15';
-import { renderLiveCharts } from './render/charts.js?v=15';
-import { renderMiniChart } from './render/mini-chart.js?v=15';
-import { disposeMomentumLab3D } from './render/pbr-lab-engine.js?v=15';
+import { renderMode1Impulse, getLastImpulseScrubberRect, drawImpulseForceGraph } from './render/mode1-impulse.js?v=16';
+import { renderMode2Collision1D } from './render/mode2-collision1d.js?v=16';
+import { renderMode3Collision2D, getLastBilliardAimHandle } from './render/mode3-collision2d.js?v=16';
+import { renderMode4Ballistic, drawBallisticDiagnosticPanel } from './render/mode4-ballistic.js?v=16';
+import { renderModeDiagram2D, getLastDiagramAimHandle } from './render/diagram-2d.js?v=16';
+import { renderLiveCharts } from './render/charts.js?v=16';
+import { renderMiniChart } from './render/mini-chart.js?v=16';
+import { disposeMomentumLab3D } from './render/pbr-lab-engine.js?v=16';
 import { drawCleanLabel, getCleanLabelColors } from '../share/canvas-labels.js?v=10';
 
 const TIP_KEY = 'mc_tip_dismissed_v1';
@@ -582,7 +582,10 @@ export function initMomentumCollisionsApp({ initAuroraSidebar, toggleColorMode }
     if (!quickWrap || !quickBar) return;
     const isNarrow = window.innerWidth < 1100;
     const show = isNarrow && quickBarOpen && state.activeMode !== 'charts';
+    const wasOpen = Boolean(panelStage?.classList.contains('pl-quick-open'));
     quickWrap.hidden = !show;
+    panelStage?.classList.toggle('pl-quick-open', show);
+    if (wasOpen !== show) invalidateMetrics();
     quickToggleBtn?.setAttribute('aria-expanded', String(show));
     if (!show) return;
 

@@ -1,7 +1,7 @@
 importScripts('./share/sw-core.js');
 
 const CACHE_PREFIX = 'momentum-collisions-';
-const CACHE_NAME = 'momentum-collisions-v15';
+const CACHE_NAME = 'momentum-collisions-v16';
 
 self.GGieSwCore.initLabServiceWorker({
   cachePrefix: CACHE_PREFIX,

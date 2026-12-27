@@ -287,7 +287,7 @@ test('Hygiene: Zero Emoji, Night-Vision Policy, PMREMGenerator, matchMedia Split
     ? path.join(ROOT, 'share', 'sw-core.js')
     : path.resolve(ROOT, '..', '..', 'share', 'sw-core.js');
   const swCore = fs.readFileSync(swCorePath, 'utf8');
-  assert.match(sw, /CACHE_NAME\s*=\s*'momentum-collisions-v15'/);
+  assert.match(sw, /CACHE_NAME\s*=\s*'momentum-collisions-v16'/);
   assert.match(sw, /sw-core\.js/);
   assert.match(swCore, /physics-lab-core\.js/);
   assert.match(swCore, /tikz-diagram-core\.js/);
