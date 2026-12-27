@@ -1,0 +1,1080 @@
+/**
+ * Momentum & Collisions 3D Lab — Main App Controller
+ * Zero-Idle-GPU on-demand rAF, single shared WebGL2 context with studio PMREM,
+ * Natural 1:1 Turntable Drag, Slow-Mo 0.1×–2×, Mode 1B F-t Scrubber Drag,
+ * Mode 3A aim-line drag, 8 Missions, 10 Scenarios, Split 50:50 & Offline PWA.
+ */
+
+import { WALL_PRESETS, computeImpulseSummary, evaluateImpulseTimeline } from './core/physics-impulse.js?v=8';
+import { PRESETS_1D, solveCollision1D, evaluateAirTrackAt, solveExplosion1D } from './core/physics-collision1d.js?v=8';
+import { solveCollision2D, evaluateCollision2DAt, solveNewtonsCradle } from './core/physics-collision2d.js?v=8';
+import { solveBallisticPendulum, evaluateBallisticAt } from './core/physics-ballistic.js?v=8';
+import { QUICK_SCENARIOS, getActiveParamSubview, computeDynamicMechanismSummary } from './core/scenarios.js?v=8';
+import { LAB_MISSIONS, evaluateMission } from './core/missions.js?v=8';
+import { renderOfflineStaticMath, renderOfflineMixedHtml, renderOfflineTexToHtml } from './core/math-render.js?v=8';
+import { drawStaticBackdrop, getDefaultLayerVisibility } from './render/backdrop.js?v=8';
+import { renderMode1Impulse, getLastImpulseScrubberRect } from './render/mode1-impulse.js?v=8';
+import { renderMode2Collision1D } from './render/mode2-collision1d.js?v=8';
+import { renderMode3Collision2D, getLastBilliardAimHandle } from './render/mode3-collision2d.js?v=8';
+import { renderMode4Ballistic } from './render/mode4-ballistic.js?v=8';
+import { renderLiveCharts } from './render/charts.js?v=8';
+import { renderMiniChart } from './render/mini-chart.js?v=8';
+import { disposeMomentumLab3D } from './render/pbr-lab-engine.js?v=8';
+
+const TIP_KEY = 'mc_tip_dismissed_v1';
+const MISSIONS_DONE_KEY = 'mc_missions_done_v1';
+const SPEEDS = [0.1, 0.25, 1, 2];
+
+const SUB_VIEWS = {
+  mode1: [
+    { key: '1A', label: 'ทดสอบการชน 3D' },
+    { key: '1B', label: 'กราฟ F-t ซิงก์เวลาจริง' }
+  ],
+  mode2: [
+    { key: '2A', label: 'รางลมแอร์แทร็ก' },
+    { key: '2B', label: 'ดีดตัวแยกส่วน 1D' }
+  ],
+  mode3: [
+    { key: '3A', label: 'โต๊ะบิลเลียด 2 มิติ' },
+    { key: '3B', label: 'เปลลูกตุ้มนิวตัน' }
+  ],
+  mode4: [
+    { key: '4A', label: 'ยิงฝังแท่งไม้ 3D' },
+    { key: '4B', label: 'วิเคราะห์อนุรักษ์ 2 ช่วง' }
+  ]
+};
+
+const DEFAULT_STATE = {
+  activeMode: 'mode1',
+  mode1SubView: '1A',
+  mode2SubView: '2A',
+  mode3SubView: '3A',
+  mode4SubView: '4A',
+  wallType: 'concrete',
+  massKg: 1000,
+  uMs: 15,
+  restitution: 0.15,
+  deltaTSec: 0.04,
+  impulseProgress: 0,
+  m1: 2.0,
+  m2: 2.0,
+  u1: 4.0,
+  u2: 0.0,
+  restitution1d: 1.0,
+  simTime2: 0,
+  expM1: 2.0,
+  expM2: 6.0,
+  springEnergyJ: 24,
+  m1_2d: 1.0,
+  m2_2d: 1.0,
+  u1_2d: 4.5,
+  bRatio: 0.55,
+  restitution2d: 1.0,
+  simTime3A: 0,
+  cradleLift: 2,
+  cradleMode: 'real',
+  simTime3B: 0,
+  bulletMassG: 20,
+  blockMassKg: 1.98,
+  bulletSpeedMs: 300,
+  pendulumLenM: 1.5,
+  simTime4: 0,
+  playing: false,
+  speedIdx: 2,
+  splitActive: false,
+  layers: {
+    showVelocityVec: true,
+    showMomentumVec: true,
+    showForceVec: true,
+    showSecondaryLabels: true,
+    showMechBar: true
+  }
+};
+
+function defaultCams() {
+  return {
+    mode1: { yawDeg: -16, pitchDeg: 18, zoom: 1.0 },
+    mode2: { yawDeg: -10, pitchDeg: 16, zoom: 1.0 },
+    mode3A: { yawDeg: -4, pitchDeg: 54, zoom: 1.0 },
+    mode3B: { yawDeg: -18, pitchDeg: 14, zoom: 1.0 },
+    mode4: { yawDeg: -12, pitchDeg: 14, zoom: 1.0 }
+  };
+}
+
+function isDarkMode() {
+  const root = document.documentElement;
+  return root.classList.contains('dark') || root.getAttribute('data-color-mode') === 'dark';
+}
+
+function syncThemeMeta() {
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.setAttribute('content', isDarkMode() ? '#060b19' : '#eef2f9');
+}
+
+export function initMomentumCollisionsApp({ initAuroraSidebar, toggleColorMode }) {
+  if (document.documentElement.getAttribute('data-theme') === 'night-vision') {
+    document.documentElement.removeAttribute('data-theme');
+  }
+
+  const state = structuredClone(DEFAULT_STATE);
+  Object.assign(state.layers, getDefaultLayerVisibility(window.innerWidth, window.innerHeight));
+  const cams = defaultCams();
+
+  let activeMissionId = null;
+  let completedMissions = new Set();
+  try {
+    const saved = JSON.parse(localStorage.getItem(MISSIONS_DONE_KEY) || '[]');
+    if (Array.isArray(saved)) completedMissions = new Set(saved);
+  } catch { /* ignore */ }
+  const saveMissions = () => {
+    try { localStorage.setItem(MISSIONS_DONE_KEY, JSON.stringify([...completedMissions])); } catch { /* ignore */ }
+  };
+
+  initAuroraSidebar?.({
+    sidebarId: 'controlSidebar',
+    toggleBtnId: 'ggSidebarToggleBtn',
+    closeBtnId: 'ggSidebarCloseBtn',
+    defaultOpenDesktop: true,
+    currentLab: 'momentum-collisions'
+  });
+  syncThemeMeta();
+
+  const canvas = document.getElementById('mcCanvas');
+  const ctx = canvas?.getContext('2d');
+  const panelStage = document.getElementById('panelStage');
+  const panelCharts = document.getElementById('panelCharts');
+  const mechBar = document.getElementById('mcMechanismBar');
+  const mechToggleBtn = document.getElementById('mcMechToggleBtn');
+  const missionHud = document.getElementById('mcMissionHud');
+  const tipEl = document.getElementById('mcFirstTimeTip');
+  const displayPop = document.getElementById('mcDisplayPopover');
+  const displayBtn = document.getElementById('mcDisplayBtn');
+  const splitBtn = document.getElementById('mcSplitBtn');
+  const playBtn = document.getElementById('mcPlayBtn');
+  const speedBtn = document.getElementById('mcSpeedBtn');
+  const dockStatus = document.getElementById('mcDockStatus');
+  const quickWrap = document.getElementById('mcQuickWrap');
+  const quickBar = document.getElementById('mcQuickBar');
+  const quickToggleBtn = document.getElementById('mcQuickToggleBtn');
+  const miniCard = document.getElementById('mcMiniChartCard');
+  const miniCanvas = document.getElementById('mcMiniChartCanvas');
+  const miniCollapseBtn = document.getElementById('mcMiniCollapseBtn');
+  const miniExpandBtn = document.getElementById('mcMiniExpandBtn');
+  const chartsParamSwitch = document.getElementById('mcChartsParamSwitch');
+
+  let quickBarOpen = false;
+  let miniView = 'bars';
+  let miniCollapsed = window.innerWidth < 1100;
+  let chartsParamGroup = '1';
+  let metrics = { width: 0, height: 0, dpr: 1, topSafe: 54, bottomSafe: 64 };
+  const invalidateMetrics = () => { metrics.width = 0; };
+
+  function syncMiniChartUi() {
+    if (!miniCard) return;
+    const sv = getActiveParamSubview(state);
+    const hasDedicatedBottomChart = sv === '1B' || sv === '4B';
+    const hideCard = state.activeMode === 'charts' || state.splitActive;
+    miniCard.hidden = hideCard;
+    const effCollapsed = miniCollapsed || hasDedicatedBottomChart;
+    miniCard.classList.toggle('is-collapsed', effCollapsed);
+    if (miniCollapseBtn) {
+      miniCollapseBtn.textContent = effCollapsed ? 'กราฟ' : 'พับ';
+      miniCollapseBtn.setAttribute('aria-expanded', String(!effCollapsed));
+    }
+    document.querySelectorAll('.mc-mini-tab').forEach((tab) => {
+      const act = tab.getAttribute('data-mini-view') === miniView;
+      tab.classList.toggle('is-active', act);
+      tab.setAttribute('aria-selected', String(act));
+    });
+  }
+
+  function currentCam() {
+    if (state.activeMode === 'mode1') return cams.mode1;
+    if (state.activeMode === 'mode2') return cams.mode2;
+    if (state.activeMode === 'mode3') return state.mode3SubView === '3B' ? cams.mode3B : cams.mode3A;
+    return cams.mode4;
+  }
+
+  function syncMechToggleBtn() {
+    if (!mechToggleBtn) return;
+    const isVisible = Boolean(
+      mechBar &&
+      !mechBar.hidden &&
+      state.activeMode !== 'charts' &&
+      (window.innerWidth >= 1100 || mechBar.classList.contains('is-user-shown'))
+    );
+    mechToggleBtn.classList.toggle('is-active', isVisible);
+    mechToggleBtn.setAttribute('aria-pressed', String(isVisible));
+  }
+
+  function setMechBarVisible(show) {
+    state.layers.showMechBar = show;
+    if (mechBar) {
+      mechBar.hidden = !show;
+      if (window.innerWidth < 1100) mechBar.classList.toggle('is-user-shown', show);
+      else mechBar.classList.remove('is-user-shown');
+    }
+    const chk = document.getElementById('chkShowMechBar');
+    const pop = document.getElementById('popShowMechBar');
+    if (chk) chk.checked = show;
+    if (pop) pop.checked = show;
+    syncMechToggleBtn();
+    invalidateMetrics();
+  }
+
+  function ensureMetrics() {
+    if (!canvas) return metrics;
+    const r = canvas.getBoundingClientRect();
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const w = Math.max(1, Math.round(r.width));
+    const h = Math.max(1, Math.round(r.height));
+    if (metrics.width !== w || metrics.height !== h || metrics.dpr !== dpr) {
+      metrics.width = w;
+      metrics.height = h;
+      metrics.dpr = dpr;
+      canvas.width = Math.round(w * dpr);
+      canvas.height = Math.round(h * dpr);
+    }
+    const topEl = document.querySelector('.mc-stage-top');
+    const topH = topEl ? Math.round(topEl.getBoundingClientRect().height + 14) : 54;
+    metrics.topSafe = Math.max(48, topH);
+    const dockEl = document.getElementById('mcControlDock');
+    const dockTop = dockEl ? dockEl.getBoundingClientRect().top : window.innerHeight - 58;
+    const stageBot = panelStage ? panelStage.getBoundingClientRect().bottom : window.innerHeight;
+    metrics.bottomSafe = Math.max(58, Math.round(stageBot - dockTop) + 8);
+    return metrics;
+  }
+
+  function drawCurrent() {
+    if (!ctx || state.activeMode === 'charts') {
+      if (state.activeMode === 'charts') renderLiveCharts(state, isDarkMode());
+      return;
+    }
+    const m = ensureMetrics();
+    ctx.setTransform(m.dpr, 0, 0, m.dpr, 0, 0);
+    const isDark = isDarkMode();
+    drawStaticBackdrop(ctx, m.width, m.height, isDark);
+
+    const rect = {
+      x: 0,
+      y: m.topSafe,
+      w: m.width,
+      h: Math.max(120, m.height - m.topSafe - m.bottomSafe)
+    };
+
+    const cam = currentCam();
+    if (state.activeMode === 'mode1') renderMode1Impulse(ctx, rect, state, cam, { isDark });
+    else if (state.activeMode === 'mode2') renderMode2Collision1D(ctx, rect, state, cam, { isDark });
+    else if (state.activeMode === 'mode3') renderMode3Collision2D(ctx, rect, state, cam, { isDark });
+    else if (state.activeMode === 'mode4') renderMode4Ballistic(ctx, rect, state, cam, { isDark });
+
+    if (state.splitActive && panelCharts && !panelCharts.hidden) {
+      renderLiveCharts(state, isDark);
+    }
+    if (miniCard && !miniCard.hidden && !miniCard.classList.contains('is-collapsed') && miniCanvas) {
+      renderMiniChart(miniCanvas, state, { view: miniView, isDark });
+    }
+  }
+
+  function renderSubViewBar() {
+    const bar = document.getElementById('mcSubViewBar');
+    if (!bar) return;
+    const list = SUB_VIEWS[state.activeMode] || [];
+    bar.hidden = list.length === 0;
+    const activeKey = getActiveParamSubview(state);
+    bar.innerHTML = '';
+    list.forEach((item) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `mc-chip-btn${activeKey === item.key ? ' is-active' : ''}`;
+      btn.setAttribute('data-subview', item.key);
+      btn.setAttribute('aria-pressed', String(activeKey === item.key));
+      btn.textContent = item.label;
+      btn.addEventListener('click', () => {
+        if (state.activeMode === 'mode1') state.mode1SubView = item.key;
+        else if (state.activeMode === 'mode2') {
+          state.mode2SubView = item.key;
+          if (!state.playing) state.simTime2 = 0;
+        }
+        else if (state.activeMode === 'mode3') state.mode3SubView = item.key;
+        else if (state.activeMode === 'mode4') state.mode4SubView = item.key;
+        syncSidebarParamGroups();
+        renderSubViewBar();
+        renderQuickControls();
+        updateHudAndReadouts();
+        drawCurrent();
+      });
+      bar.appendChild(btn);
+    });
+  }
+
+  function syncSidebarParamGroups() {
+    const isCharts = state.activeMode === 'charts';
+    if (chartsParamSwitch) chartsParamSwitch.hidden = !isCharts;
+    const sv = isCharts ? chartsParamGroup : getActiveParamSubview(state);
+    document.querySelectorAll('[data-chart-param]').forEach((b) => {
+      b.classList.toggle('is-active', b.getAttribute('data-chart-param') === chartsParamGroup);
+    });
+    document.querySelectorAll('.mc-subview-group').forEach((grp) => {
+      const tag = grp.getAttribute('data-param-subview');
+      let show = false;
+      if (tag === '1' && (sv === '1' || sv === '1A' || sv === '1B')) show = true;
+      else if (tag === '2A' && sv === '2A') show = true;
+      else if (tag === '2B' && sv === '2B') show = true;
+      else if (tag === '3A' && sv === '3A') show = true;
+      else if (tag === '3B' && sv === '3B') show = true;
+      else if (tag === '4' && (sv === '4' || sv === '4A' || sv === '4B')) show = true;
+      grp.hidden = !show;
+    });
+  }
+
+  function syncControlsFromState() {
+    const setRange = (id, val, text) => {
+      const el = document.getElementById(id);
+      if (el) el.value = String(val);
+      const valEl = document.getElementById(`${id}Val`);
+      if (valEl) valEl.textContent = text;
+    };
+    const eTag = (v) => {
+      const n = Number(v);
+      if (n >= 0.99) return `${n.toFixed(2)} (ยืดหยุ่นสมบูรณ์)`;
+      if (n <= 0.01) return `${n.toFixed(2)} (ชนติดกัน)`;
+      return `${n.toFixed(2)} (บางส่วน)`;
+    };
+    setRange('slMassKg', state.massKg, `${Number(state.massKg).toLocaleString()} kg`);
+    setRange('slUMs', state.uMs, `${state.uMs} m/s`);
+    setRange('slDeltaT', state.deltaTSec, `${Number(state.deltaTSec).toFixed(2)} s`);
+    setRange('slRestitution', state.restitution, eTag(state.restitution));
+    document.querySelectorAll('[data-wall-type]').forEach((b) => {
+      b.classList.toggle('is-active', b.getAttribute('data-wall-type') === state.wallType);
+    });
+
+    setRange('slM1', state.m1, `${Number(state.m1).toFixed(1)} kg`);
+    setRange('slM2', state.m2, `${Number(state.m2).toFixed(1)} kg`);
+    setRange('slU1', state.u1, `${Number(state.u1).toFixed(1)} m/s`);
+    setRange('slU2', state.u2, `${Number(state.u2).toFixed(1)} m/s`);
+    setRange('slRestitution1d', state.restitution1d, eTag(state.restitution1d));
+
+    setRange('slExpM1', state.expM1, `${Number(state.expM1).toFixed(1)} kg`);
+    setRange('slExpM2', state.expM2, `${Number(state.expM2).toFixed(1)} kg`);
+    setRange('slSpringE', state.springEnergyJ, `${state.springEnergyJ} J`);
+
+    setRange('slBRatio', state.bRatio, Number(state.bRatio).toFixed(2));
+    setRange('slU1_2d', state.u1_2d, `${Number(state.u1_2d).toFixed(1)} m/s`);
+    setRange('slM1_2d', state.m1_2d, `${Number(state.m1_2d).toFixed(1)} kg`);
+    setRange('slM2_2d', state.m2_2d, `${Number(state.m2_2d).toFixed(1)} kg`);
+    setRange('slRestitution2d', state.restitution2d, eTag(state.restitution2d));
+
+    setRange('slCradleLift', state.cradleLift, `${state.cradleLift} ลูก`);
+    document.querySelectorAll('[data-cradle-mode]').forEach((b) => {
+      b.classList.toggle('is-active', b.getAttribute('data-cradle-mode') === state.cradleMode);
+    });
+
+    setRange('slBulletMass', state.bulletMassG, `${state.bulletMassG} g`);
+    setRange('slBlockMass', state.blockMassKg, `${Number(state.blockMassKg).toFixed(2)} kg`);
+    setRange('slBulletSpeed', state.bulletSpeedMs, `${state.bulletSpeedMs} m/s`);
+    setRange('slPendulumLen', state.pendulumLenM, `${Number(state.pendulumLenM).toFixed(2)} m`);
+
+    const syncChk = (idA, idB, val) => {
+      const a = document.getElementById(idA);
+      const b = document.getElementById(idB);
+      if (a) a.checked = val;
+      if (b) b.checked = val;
+    };
+    syncChk('chkShowVel', 'popShowVel', state.layers.showVelocityVec);
+    syncChk('chkShowMom', 'popShowMom', state.layers.showMomentumVec);
+    syncChk('chkShowForce', 'popShowForce', state.layers.showForceVec);
+    syncChk('chkShowSecondary', 'popShowSecondary', state.layers.showSecondaryLabels);
+    syncChk('chkShowMechBar', 'popShowMechBar', state.layers.showMechBar);
+
+    if (speedBtn) speedBtn.textContent = `${SPEEDS[state.speedIdx]}×`;
+    playBtn?.classList.toggle('is-playing', state.playing);
+  }
+
+  function renderQuickControls() {
+    if (!quickWrap || !quickBar) return;
+    const isNarrow = window.innerWidth < 1100;
+    const show = isNarrow && quickBarOpen && state.activeMode !== 'charts';
+    quickWrap.hidden = !show;
+    quickToggleBtn?.setAttribute('aria-expanded', String(show));
+    if (!show) return;
+
+    const sv = getActiveParamSubview(state);
+    const slider = (key, label, min, max, step, val, fmt) => (
+      `<div class="mc-quick-slider"><label for="qq_${key}">${label}</label>` +
+      `<input id="qq_${key}" type="range" data-qq-key="${key}" min="${min}" max="${max}" step="${step}" value="${val}">` +
+      `<span class="mc-quick-val" id="qqv_${key}">${fmt(val)}</span></div>`
+    );
+
+    let html = '';
+    if (sv === '1A' || sv === '1B') {
+      html = `<div class="mc-quick-row">` +
+        `<button type="button" class="mc-quick-btn${state.wallType === 'concrete' ? ' is-active' : ''}" data-qq-wall="concrete">กำแพงแข็ง</button>` +
+        `<button type="button" class="mc-quick-btn${state.wallType === 'crumple' ? ' is-active' : ''}" data-qq-wall="crumple">โซนยุบตัว</button>` +
+        `</div>` +
+        slider('deltaTSec', 'เวลา Δt', 0.02, 0.45, 0.01, state.deltaTSec, (v) => `${Number(v).toFixed(2)} s`) +
+        slider('restitution', 'คืนตัว e', 0, 1, 0.05, state.restitution, (v) => Number(v).toFixed(2)) +
+        `<p class="mc-quick-hint">e = |v|/|u| : 0 ติดกำแพง, 1 เด้งเร็วเท่าเดิม</p>` +
+        slider('uMs', 'ความเร็ว u', 4, 30, 1, state.uMs, (v) => `${v} m/s`);
+    } else if (sv === '2A') {
+      html = `<div class="mc-quick-row">` +
+        `<button type="button" class="mc-quick-btn" data-qq-preset1d="equal-elastic">มวลเท่ากัน</button>` +
+        `<button type="button" class="mc-quick-btn" data-qq-preset1d="heavy-hits-light">ใหญ่ชนเบา</button>` +
+        `<button type="button" class="mc-quick-btn" data-qq-preset1d="sticky-inelastic">ติดกัน e=0</button>` +
+        `</div>` +
+        slider('restitution1d', 'คืนตัว e', 0, 1, 0.05, state.restitution1d, (v) => Number(v).toFixed(2)) +
+        `<p class="mc-quick-hint">e = (v₂−v₁)/(u₁−u₂) : 0 ติดกัน, 1 ยืดหยุ่นสมบูรณ์</p>` +
+        slider('m1', 'มวล m₁', 0.5, 10, 0.5, state.m1, (v) => `${Number(v).toFixed(1)} kg`);
+    } else if (sv === '2B') {
+      html = slider('expM1', 'มวล m₁', 0.5, 10, 0.5, state.expM1, (v) => `${Number(v).toFixed(1)} kg`) +
+        slider('expM2', 'มวล m₂', 0.5, 10, 0.5, state.expM2, (v) => `${Number(v).toFixed(1)} kg`) +
+        slider('springEnergyJ', 'สปริง E', 4, 80, 2, state.springEnergyJ, (v) => `${v} J`);
+    } else if (sv === '3A') {
+      html = `<div class="mc-quick-row">` +
+        `<button type="button" class="mc-quick-btn" data-qq-rightangle="1">ตั้งค่ามุมฉาก 90°</button>` +
+        `</div>` +
+        slider('bRatio', 'เยื้องศูนย์ b', -0.92, 0.92, 0.02, state.bRatio, (v) => Number(v).toFixed(2)) +
+        slider('restitution2d', 'คืนตัว e', 0, 1, 0.05, state.restitution2d, (v) => Number(v).toFixed(2)) +
+        `<p class="mc-quick-hint">e = (v₂−v₁)/(u₁−u₂) : 1 ยืดหยุ่นสมบูรณ์ (มุมฉาก 90°)</p>` +
+        slider('u1_2d', 'ความเร็ว u₁', 1.5, 8.0, 0.5, state.u1_2d, (v) => `${Number(v).toFixed(1)} m/s`);
+    } else if (sv === '3B') {
+      html = `<div class="mc-quick-row">` +
+        `<button type="button" class="mc-quick-btn${state.cradleMode === 'real' ? ' is-active' : ''}" data-qq-cradle="real">ของจริง</button>` +
+        `<button type="button" class="mc-quick-btn${state.cradleMode === 'hypothetical-wrong' ? ' is-active' : ''}" data-qq-cradle="hypothetical-wrong">สมมติฐานผิด</button>` +
+        `</div>` +
+        slider('cradleLift', 'ง้างกี่ลูก', 1, 4, 1, state.cradleLift, (v) => `${v} ลูก`);
+    } else {
+      html = slider('bulletSpeedMs', 'ความเร็ว u', 100, 550, 10, state.bulletSpeedMs, (v) => `${v} m/s`) +
+        slider('bulletMassG', 'มวลกระสุน m', 5, 80, 5, state.bulletMassG, (v) => `${v} g`) +
+        slider('blockMassKg', 'มวลไม้ M', 0.5, 5, 0.05, state.blockMassKg, (v) => `${Number(v).toFixed(2)} kg`);
+    }
+    quickBar.innerHTML = html;
+
+    quickBar.querySelectorAll('input[data-qq-key]').forEach((inp) => {
+      const k = inp.getAttribute('data-qq-key');
+      inp.addEventListener('input', () => {
+        state[k] = Number(inp.value);
+        syncControlsFromState();
+        const ve = document.getElementById(`qqv_${k}`);
+        if (ve) {
+          if (k === 'deltaTSec') ve.textContent = `${Number(state[k]).toFixed(2)} s`;
+          else if (k === 'restitution' || k === 'restitution1d' || k === 'restitution2d' || k === 'bRatio') ve.textContent = Number(state[k]).toFixed(2);
+          else if (k === 'uMs' || k === 'bulletSpeedMs') ve.textContent = `${state[k]} m/s`;
+          else if (k === 'u1_2d') ve.textContent = `${Number(state[k]).toFixed(1)} m/s`;
+          else if (k === 'springEnergyJ') ve.textContent = `${state[k]} J`;
+          else if (k === 'bulletMassG') ve.textContent = `${state[k]} g`;
+          else if (k === 'cradleLift') ve.textContent = `${state[k]} ลูก`;
+          else ve.textContent = `${Number(state[k]).toFixed(1)} kg`;
+        }
+        updateHudAndReadouts();
+        drawCurrent();
+      });
+    });
+    quickBar.querySelectorAll('[data-qq-wall]').forEach((b) => b.addEventListener('click', () => {
+      const wt = b.getAttribute('data-qq-wall');
+      state.wallType = wt;
+      state.deltaTSec = WALL_PRESETS[wt].deltaTSec;
+      state.impulseProgress = 0;
+      syncControlsFromState(); renderQuickControls(); updateHudAndReadouts(); drawCurrent();
+    }));
+    quickBar.querySelectorAll('[data-qq-preset1d]').forEach((b) => b.addEventListener('click', () => {
+      const p = PRESETS_1D[b.getAttribute('data-qq-preset1d')];
+      if (!p) return;
+      Object.assign(state, { m1: p.m1, m2: p.m2, u1: p.u1, u2: p.u2, restitution1d: p.e, simTime2: 0 });
+      syncControlsFromState(); renderQuickControls(); updateHudAndReadouts(); drawCurrent();
+    }));
+    quickBar.querySelectorAll('[data-qq-rightangle]').forEach((b) => b.addEventListener('click', () => {
+      Object.assign(state, { m1_2d: 1.0, m2_2d: 1.0, restitution2d: 1.0, bRatio: 0.55, simTime3A: 0 });
+      syncControlsFromState(); renderQuickControls(); updateHudAndReadouts(); drawCurrent();
+    }));
+    quickBar.querySelectorAll('[data-qq-cradle]').forEach((b) => b.addEventListener('click', () => {
+      state.cradleMode = b.getAttribute('data-qq-cradle');
+      state.simTime3B = 0;
+      syncControlsFromState(); renderQuickControls(); updateHudAndReadouts(); drawCurrent();
+    }));
+  }
+
+  function updateHudAndReadouts() {
+    const sum = computeDynamicMechanismSummary(state);
+    const titleEl = document.getElementById('mcMechTitle');
+    const formulaEl = document.getElementById('mcMechFormula');
+    const bodyEl = document.getElementById('mcMechBody');
+    if (titleEl) titleEl.textContent = sum.titleTh;
+    if (formulaEl) {
+      if (sum.formulaTex) {
+        formulaEl.innerHTML = renderOfflineTexToHtml(sum.formulaTex, false);
+        formulaEl.hidden = false;
+      } else {
+        formulaEl.textContent = '';
+        formulaEl.hidden = true;
+      }
+    }
+    if (bodyEl) {
+      bodyEl.innerHTML = sum.bodyTex ? renderOfflineMixedHtml(sum.bodyTex) : sum.bodyTh;
+    }
+    syncMechToggleBtn();
+
+    if (dockStatus) {
+      const sv = getActiveParamSubview(state);
+      if (sv === '1A' || sv === '1B') {
+        const tl = evaluateImpulseTimeline(state.impulseProgress ?? 0, { wallType: state.wallType, massKg: state.massKg, uMs: state.uMs, restitution: state.restitution, deltaTSec: state.deltaTSec });
+        const fShow = tl.phase === 'impact' ? `F(t) ${(tl.forceMag / 1000).toFixed(0)}` : `F_max ${(tl.summary.fMaxMag / 1000).toFixed(0)}`;
+        dockStatus.textContent = `Δt ${tl.summary.deltaTSec.toFixed(2)} s • ${fShow} kN`;
+      } else if (sv === '2A') {
+        const s = solveCollision1D({ m1: state.m1, m2: state.m2, u1: state.u1, u2: state.u2, e: state.restitution1d });
+        dockStatus.textContent = `e ${s.e.toFixed(2)} • Ek ${s.ekRetainedPct.toFixed(0)}%`;
+      } else if (sv === '2B') {
+        const s = solveExplosion1D({ m1: state.expM1, m2: state.expM2, springEnergyJ: state.springEnergyJ });
+        dockStatus.textContent = `Σp 0.00 • |v1/v2| ${s.speedRatio.toFixed(1)}×`;
+      } else if (sv === '3A') {
+        const s = solveCollision2D({ m1: state.m1_2d, m2: state.m2_2d, u1: state.u1_2d, bRatio: state.bRatio, e: state.restitution2d });
+        dockStatus.textContent = `มุม ${s.sepAngleDeg.toFixed(1)}° • b ${s.bRatio.toFixed(2)}`;
+      } else if (sv === '3B') {
+        const s = solveNewtonsCradle({ liftCount: state.cradleLift, mode: state.cradleMode });
+        dockStatus.textContent = `ออก ${s.outCount} ลูก • Ek ${s.ekRatioPct.toFixed(0)}%`;
+      } else {
+        const s = solveBallisticPendulum({ bulletMassKg: state.bulletMassG / 1000, blockMassKg: state.blockMassKg, bulletSpeedMs: state.bulletSpeedMs, ropeLengthM: state.pendulumLenM });
+        dockStatus.textContent = `h ${(s.maxHeightM * 100).toFixed(1)} cm • V ${s.vAfterEmbed.toFixed(2)} m/s`;
+      }
+    }
+
+    if (activeMissionId) {
+      const m = LAB_MISSIONS.find((x) => x.id === activeMissionId);
+      const ev = evaluateMission(activeMissionId, state);
+      if (m && ev) {
+        if (ev.completed) { completedMissions.add(m.id); saveMissions(); }
+        document.getElementById('mcMissionHudTitle').textContent = m.titleTh;
+        document.getElementById('mcMissionHudGoal').textContent = m.goalTh;
+        document.getElementById('mcMissionHudHint').textContent = m.hintTh;
+        const passCount = ev.checks.filter((c) => c.pass).length;
+        document.getElementById('mcMissionHudBadge').textContent = `${passCount}/${ev.checks.length}`;
+        const ul = document.getElementById('mcMissionHudChecks');
+        ul.innerHTML = '';
+        ev.checks.forEach((c) => {
+          const li = document.createElement('li');
+          li.className = c.pass ? 'is-pass' : '';
+          li.textContent = `${c.pass ? '[ผ่าน] ' : ''}${c.label}`;
+          ul.appendChild(li);
+        });
+        renderMissionsList();
+      }
+    }
+  }
+
+  function renderMissionsList() {
+    const host = document.getElementById('mcMissionList');
+    if (!host) return;
+    host.innerHTML = '';
+    LAB_MISSIONS.forEach((m) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `mc-mission-btn${completedMissions.has(m.id) ? ' is-done' : ''}`;
+      const strong = document.createElement('strong');
+      strong.textContent = m.titleTh;
+      const small = document.createElement('small');
+      small.textContent = completedMissions.has(m.id) ? 'สำเร็จแล้ว • แตะเพื่อทบทวน' : m.goalTh;
+      btn.append(strong, small);
+      btn.addEventListener('click', () => {
+        activeMissionId = m.id;
+        if (missionHud) missionHud.hidden = false;
+        setMechBarVisible(false);
+        document.getElementById('mcMissionHudHint').hidden = true;
+        if (m.solvePatch.activeMode) switchMode(m.solvePatch.activeMode, true);
+        if (window.innerWidth < 1100) document.getElementById('ggSidebarCloseBtn')?.click();
+        updateHudAndReadouts();
+      });
+      host.appendChild(btn);
+    });
+  }
+
+  function renderScenariosList() {
+    const host = document.getElementById('mcScenarioList');
+    if (!host) return;
+    host.innerHTML = '';
+    QUICK_SCENARIOS.forEach((sc) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'mc-preset-btn';
+      const strong = document.createElement('strong');
+      strong.textContent = sc.titleTh;
+      const small = document.createElement('small');
+      small.textContent = sc.descTh;
+      btn.append(strong, small);
+      btn.addEventListener('click', () => {
+        Object.assign(state, sc.patch);
+        if (sc.patch.activeMode) switchMode(sc.patch.activeMode, false);
+        syncControlsFromState();
+        syncSidebarParamGroups();
+        renderSubViewBar();
+        renderQuickControls();
+        updateHudAndReadouts();
+        drawCurrent();
+        if (window.innerWidth < 1100) document.getElementById('ggSidebarCloseBtn')?.click();
+      });
+      host.appendChild(btn);
+    });
+  }
+
+  function switchMode(mode, keepMission = false) {
+    state.activeMode = mode;
+    if (!keepMission && mode === 'charts' && state.splitActive) setSplitMode(false);
+
+    document.querySelectorAll('[role="tab"][data-mode]').forEach((tab) => {
+      const active = tab.getAttribute('data-mode') === mode;
+      tab.setAttribute('aria-selected', String(active));
+    });
+
+    if (panelStage) panelStage.hidden = mode === 'charts';
+    if (panelCharts) panelCharts.hidden = mode !== 'charts' && !state.splitActive;
+
+    syncSidebarParamGroups();
+    renderSubViewBar();
+    renderQuickControls();
+    syncMiniChartUi();
+    updateHudAndReadouts();
+    invalidateMetrics();
+    drawCurrent();
+  }
+
+  function setSplitMode(active) {
+    const next = Boolean(active) && window.innerWidth >= 1024;
+    state.splitActive = next;
+    document.body.classList.toggle('mc-split-active', next);
+    splitBtn?.setAttribute('aria-pressed', String(next));
+    splitBtn?.classList.toggle('is-active', next);
+    if (next) {
+      if (state.activeMode === 'charts') state.activeMode = 'mode1';
+      if (panelStage) panelStage.hidden = false;
+      if (panelCharts) panelCharts.hidden = false;
+      setMechBarVisible(false);
+      document.getElementById('ggSidebarCloseBtn')?.click();
+    } else if (panelCharts && state.activeMode !== 'charts') {
+      panelCharts.hidden = true;
+    }
+    syncMiniChartUi();
+    invalidateMetrics();
+    drawCurrent();
+  }
+
+  // Auto-exit Split 50:50 on narrow viewports (< 1024px)
+  const splitMq = window.matchMedia('(max-width: 1023px)');
+  splitMq.addEventListener?.('change', (e) => {
+    if (e.matches && state.splitActive) setSplitMode(false);
+  });
+
+  // Strict On-Demand rAF Loop (Zero-Idle-GPU)
+  let rafId = 0;
+  let lastTs = 0;
+
+  function stepAnimation(ts) {
+    if (!state.playing) {
+      rafId = 0;
+      lastTs = 0;
+      return;
+    }
+    if (!lastTs) lastTs = ts;
+    const rawDt = Math.min(0.05, Math.max(0.001, (ts - lastTs) / 1000));
+    lastTs = ts;
+    const dt = rawDt * SPEEDS[state.speedIdx];
+
+    if (state.activeMode === 'mode1') {
+      state.impulseProgress += dt * 0.24;
+      if (state.impulseProgress > 1.0) state.impulseProgress = 0.0;
+    } else if (state.activeMode === 'mode2') {
+      if (state.mode2SubView === '2B') {
+        state.simTime2 = (state.simTime2 + dt * 0.9) % 2.8;
+      } else {
+        const ev = evaluateAirTrackAt(0, { m1: state.m1, m2: state.m2, u1: state.u1, u2: state.u2, e: state.restitution1d });
+        state.simTime2 = (state.simTime2 + dt * 0.95) % (ev.loopPeriodSec || 3.0);
+      }
+    } else if (state.activeMode === 'mode3') {
+      if (state.mode3SubView === '3B') {
+        state.simTime3B += dt;
+      } else {
+        const ev = evaluateCollision2DAt(0, { m1: state.m1_2d, m2: state.m2_2d, u1: state.u1_2d, bRatio: state.bRatio, e: state.restitution2d });
+        state.simTime3A = (state.simTime3A + dt * 0.95) % (ev.loopPeriodSec || 2.8);
+      }
+    } else if (state.activeMode === 'mode4') {
+      const ev = evaluateBallisticAt(0, {
+        bulletMassKg: state.bulletMassG / 1000,
+        blockMassKg: state.blockMassKg,
+        bulletSpeedMs: state.bulletSpeedMs,
+        ropeLengthM: state.pendulumLenM
+      });
+      state.simTime4 = (state.simTime4 + dt * 0.85) % (ev.cyclePeriodSec || 3.2);
+    }
+
+    drawCurrent();
+    updateHudAndReadouts();
+    rafId = requestAnimationFrame(stepAnimation);
+  }
+
+  function setPlaying(play) {
+    state.playing = Boolean(play);
+    playBtn?.classList.toggle('is-playing', state.playing);
+    if (state.playing && !rafId) {
+      lastTs = 0;
+      rafId = requestAnimationFrame(stepAnimation);
+    } else if (!state.playing && rafId) {
+      cancelAnimationFrame(rafId);
+      rafId = 0;
+      lastTs = 0;
+    }
+  }
+
+  // Bind Top Tabs
+  document.querySelectorAll('[role="tab"][data-mode]').forEach((tab) => {
+    tab.addEventListener('click', () => {
+      switchMode(tab.getAttribute('data-mode'));
+    });
+  });
+
+  // Bind Sidebar Sub-tabs
+  document.querySelectorAll('.mc-sb-tab').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const target = btn.getAttribute('data-sb-tab');
+      document.querySelectorAll('.mc-sb-tab').forEach((b) => {
+        const active = b === btn;
+        b.classList.toggle('is-active', active);
+        b.setAttribute('aria-selected', String(active));
+      });
+      document.querySelectorAll('.mc-sb-pane').forEach((p) => {
+        p.hidden = p.getAttribute('data-sb-pane') !== target;
+      });
+    });
+  });
+
+  // Bind Parameter Sliders
+  const bindRange = (id, key, onAfter) => {
+    const el = document.getElementById(id);
+    el?.addEventListener('input', () => {
+      state[key] = Number(el.value);
+      onAfter?.();
+      syncControlsFromState();
+      updateHudAndReadouts();
+      drawCurrent();
+    });
+  };
+  bindRange('slMassKg', 'massKg');
+  bindRange('slUMs', 'uMs');
+  bindRange('slDeltaT', 'deltaTSec');
+  bindRange('slRestitution', 'restitution');
+  bindRange('slM1', 'm1');
+  bindRange('slM2', 'm2');
+  bindRange('slU1', 'u1');
+  bindRange('slU2', 'u2');
+  bindRange('slRestitution1d', 'restitution1d');
+  bindRange('slExpM1', 'expM1');
+  bindRange('slExpM2', 'expM2');
+  bindRange('slSpringE', 'springEnergyJ');
+  bindRange('slBRatio', 'bRatio');
+  bindRange('slU1_2d', 'u1_2d');
+  bindRange('slM1_2d', 'm1_2d');
+  bindRange('slM2_2d', 'm2_2d');
+  bindRange('slRestitution2d', 'restitution2d');
+  bindRange('slCradleLift', 'cradleLift');
+  bindRange('slBulletMass', 'bulletMassG');
+  bindRange('slBlockMass', 'blockMassKg');
+  bindRange('slBulletSpeed', 'bulletSpeedMs');
+  bindRange('slPendulumLen', 'pendulumLenM');
+
+  document.querySelectorAll('[data-wall-type]').forEach((b) => b.addEventListener('click', () => {
+    const wt = b.getAttribute('data-wall-type');
+    state.wallType = wt;
+    state.deltaTSec = WALL_PRESETS[wt].deltaTSec;
+    state.restitution = WALL_PRESETS[wt].restitution;
+    state.impulseProgress = 0;
+    syncControlsFromState();
+    updateHudAndReadouts();
+    drawCurrent();
+  }));
+
+  document.querySelectorAll('[data-preset1d]').forEach((b) => b.addEventListener('click', () => {
+    const p = PRESETS_1D[b.getAttribute('data-preset1d')];
+    if (!p) return;
+    Object.assign(state, { m1: p.m1, m2: p.m2, u1: p.u1, u2: p.u2, restitution1d: p.e, simTime2: 0 });
+    document.querySelectorAll('[data-preset1d]').forEach((x) => x.classList.toggle('is-active', x === b));
+    syncControlsFromState();
+    updateHudAndReadouts();
+    drawCurrent();
+  }));
+
+  document.querySelectorAll('[data-cradle-mode]').forEach((b) => b.addEventListener('click', () => {
+    state.cradleMode = b.getAttribute('data-cradle-mode');
+    state.simTime3B = 0;
+    syncControlsFromState();
+    updateHudAndReadouts();
+    drawCurrent();
+  }));
+
+  // Camera reset buttons
+  document.getElementById('btnResetCam1')?.addEventListener('click', () => { cams.mode1 = defaultCams().mode1; drawCurrent(); });
+  document.getElementById('btnResetCam2')?.addEventListener('click', () => { cams.mode2 = defaultCams().mode2; drawCurrent(); });
+  document.getElementById('btnResetCam3A')?.addEventListener('click', () => { cams.mode3A = defaultCams().mode3A; drawCurrent(); });
+  document.getElementById('btnResetCam3B')?.addEventListener('click', () => { cams.mode3B = defaultCams().mode3B; drawCurrent(); });
+  document.getElementById('btnResetCam4')?.addEventListener('click', () => { cams.mode4 = defaultCams().mode4; drawCurrent(); });
+
+  // Layer toggles (bidirectional sync between sidebar and popover)
+  const bindLayer = (idA, idB, key) => {
+    const handler = (checked) => {
+      state.layers[key] = checked;
+      if (key === 'showMechBar') setMechBarVisible(checked);
+      else syncControlsFromState();
+      drawCurrent();
+    };
+    document.getElementById(idA)?.addEventListener('change', (e) => handler(e.target.checked));
+    document.getElementById(idB)?.addEventListener('change', (e) => handler(e.target.checked));
+  };
+  bindLayer('chkShowVel', 'popShowVel', 'showVelocityVec');
+  bindLayer('chkShowMom', 'popShowMom', 'showMomentumVec');
+  bindLayer('chkShowForce', 'popShowForce', 'showForceVec');
+  bindLayer('chkShowSecondary', 'popShowSecondary', 'showSecondaryLabels');
+  bindLayer('chkShowMechBar', 'popShowMechBar', 'showMechBar');
+
+  // Dock & Top Controls
+  playBtn?.addEventListener('click', () => setPlaying(!state.playing));
+  speedBtn?.addEventListener('click', () => {
+    state.speedIdx = (state.speedIdx + 1) % SPEEDS.length;
+    speedBtn.textContent = `${SPEEDS[state.speedIdx]}×`;
+  });
+  document.getElementById('mcResetBtn')?.addEventListener('click', () => {
+    setPlaying(false);
+    state.impulseProgress = 0;
+    state.simTime2 = 0;
+    state.simTime3A = 0;
+    state.simTime3B = 0;
+    state.simTime4 = 0;
+    drawCurrent();
+    updateHudAndReadouts();
+  });
+  quickToggleBtn?.addEventListener('click', () => {
+    quickBarOpen = !quickBarOpen;
+    if (quickBarOpen && window.innerWidth < 1100) {
+      if (state.layers.showMechBar) setMechBarVisible(false);
+      if (!miniCollapsed) { miniCollapsed = true; syncMiniChartUi(); }
+    }
+    renderQuickControls();
+    invalidateMetrics();
+    drawCurrent();
+  });
+
+  // Live Expandable Mini-Chart controls
+  document.querySelectorAll('.mc-mini-tab').forEach((tab) => {
+    tab.addEventListener('click', () => {
+      miniView = tab.getAttribute('data-mini-view') || 'bars';
+      syncMiniChartUi();
+      drawCurrent();
+    });
+  });
+  miniCollapseBtn?.addEventListener('click', () => {
+    const sv = getActiveParamSubview(state);
+    if (sv === '1B' || sv === '4B') {
+      if (state.activeMode === 'mode1') state.mode1SubView = '1A';
+      else if (state.activeMode === 'mode4') state.mode4SubView = '4A';
+      miniCollapsed = false;
+      renderSubViewBar();
+    } else {
+      miniCollapsed = !miniCollapsed;
+    }
+    if (!miniCollapsed && window.innerWidth < 1100 && quickBarOpen) {
+      quickBarOpen = false;
+      renderQuickControls();
+    }
+    syncMiniChartUi();
+    drawCurrent();
+  });
+  miniExpandBtn?.addEventListener('click', () => {
+    if (window.innerWidth >= 1024) setSplitMode(true);
+    else switchMode('charts');
+  });
+  document.querySelectorAll('[data-chart-param]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      chartsParamGroup = btn.getAttribute('data-chart-param') || '1';
+      syncSidebarParamGroups();
+    });
+  });
+  mechToggleBtn?.addEventListener('click', () => {
+    const currentlyShown = Boolean(mechBar && !mechBar.hidden && (window.innerWidth >= 1100 || mechBar.classList.contains('is-user-shown')));
+    setMechBarVisible(!currentlyShown);
+    drawCurrent();
+  });
+  document.getElementById('mcMechCloseBtn')?.addEventListener('click', () => setMechBarVisible(false));
+  splitBtn?.addEventListener('click', () => setSplitMode(!state.splitActive));
+
+  // Display popover
+  const setPopOpen = (open) => {
+    if (!displayPop) return;
+    displayPop.hidden = !open;
+    displayBtn?.setAttribute('aria-expanded', String(open));
+  };
+  displayBtn?.addEventListener('click', () => setPopOpen(Boolean(displayPop?.hidden)));
+  document.getElementById('mcDisplayCloseBtn')?.addEventListener('click', () => setPopOpen(false));
+  document.addEventListener('pointerdown', (e) => {
+    if (displayPop && !displayPop.hidden && !displayPop.contains(e.target) && !displayBtn?.contains(e.target)) {
+      setPopOpen(false);
+    }
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      if (displayPop && !displayPop.hidden) setPopOpen(false);
+      else if (state.splitActive) setSplitMode(false);
+    }
+  });
+
+  // Theme & Guide
+  document.getElementById('ggColorModeBtn')?.addEventListener('click', () => {
+    toggleColorMode?.();
+    syncThemeMeta();
+    drawCurrent();
+  });
+  const guideDialog = document.getElementById('guideDialog');
+  document.getElementById('openGuideBtn')?.addEventListener('click', () => guideDialog?.showModal?.());
+  document.getElementById('closeGuideBtn')?.addEventListener('click', () => guideDialog?.close?.());
+
+  // Mission HUD buttons
+  document.getElementById('mcMissionHudCloseBtn')?.addEventListener('click', () => {
+    activeMissionId = null;
+    if (missionHud) missionHud.hidden = true;
+  });
+  document.getElementById('mcMissionHintBtn')?.addEventListener('click', () => {
+    const h = document.getElementById('mcMissionHudHint');
+    if (h) h.hidden = !h.hidden;
+  });
+  document.getElementById('mcMissionSolveBtn')?.addEventListener('click', () => {
+    const m = LAB_MISSIONS.find((x) => x.id === activeMissionId);
+    if (!m) return;
+    Object.assign(state, m.solvePatch);
+    if (m.solvePatch.activeMode) switchMode(m.solvePatch.activeMode, true);
+    syncControlsFromState();
+    updateHudAndReadouts();
+    drawCurrent();
+  });
+
+  // Onboarding tip
+  try {
+    if (tipEl && localStorage.getItem(TIP_KEY) !== '1' && window.innerWidth >= 1100) {
+      tipEl.hidden = false;
+    }
+  } catch { /* ignore */ }
+  document.getElementById('mcTipCloseBtn')?.addEventListener('click', () => {
+    if (tipEl) tipEl.hidden = true;
+    try { localStorage.setItem(TIP_KEY, '1'); } catch { /* ignore */ }
+  });
+
+  // Natural 1:1 Turntable Drag + Mode 1B F-t Scrubber + Mode 3A Aim Handle
+  let dragMode = null; // 'orbit' | 'scrub' | 'aim'
+  let lastX = 0;
+  let lastY = 0;
+  canvas?.addEventListener('pointerdown', (e) => {
+    if (!canvas) return;
+    const r = canvas.getBoundingClientRect();
+    const px = e.clientX - r.left;
+    const py = e.clientY - r.top;
+
+    const scrubRect = state.activeMode === 'mode1' && state.mode1SubView === '1B' ? getLastImpulseScrubberRect() : null;
+    if (scrubRect && px >= scrubRect.x && px <= scrubRect.x + scrubRect.w && py >= scrubRect.y && py <= scrubRect.y + scrubRect.h) {
+      dragMode = 'scrub';
+      setPlaying(false);
+      applyScrubAt(px, scrubRect);
+    } else {
+      const aim = state.activeMode === 'mode3' && state.mode3SubView === '3A' ? getLastBilliardAimHandle() : null;
+      if (aim && Math.hypot(px - aim.sx, py - aim.sy) < 28) {
+        dragMode = 'aim';
+      } else {
+        dragMode = 'orbit';
+      }
+    }
+    lastX = e.clientX;
+    lastY = e.clientY;
+    canvas.setPointerCapture?.(e.pointerId);
+  });
+
+  const applyScrubAt = (px, scrubRect) => {
+    const frac = Math.max(0, Math.min(1, (px - scrubRect.x) / Math.max(1, scrubRect.w)));
+    const targetTau = frac * (scrubRect.tAxisMax || 0.46);
+    const tl = evaluateImpulseTimeline(0.35, {
+      wallType: state.wallType,
+      massKg: state.massKg,
+      uMs: state.uMs,
+      restitution: state.restitution,
+      deltaTSec: state.deltaTSec
+    });
+    const localFrac = Math.max(0, Math.min(1, targetTau / Math.max(0.01, state.deltaTSec)));
+    state.impulseProgress = tl.tStartImpact + localFrac * tl.impactSpan;
+    drawCurrent();
+    updateHudAndReadouts();
+  };
+
+  canvas?.addEventListener('pointermove', (e) => {
+    if (!dragMode) return;
+    const dx = e.clientX - lastX;
+    const dy = e.clientY - lastY;
+    lastX = e.clientX;
+    lastY = e.clientY;
+    if (tipEl && !tipEl.hidden && Math.hypot(dx, dy) > 2) {
+      tipEl.hidden = true;
+      try { localStorage.setItem(TIP_KEY, '1'); } catch { /* ignore */ }
+    }
+    if (dragMode === 'scrub') {
+      const r = canvas.getBoundingClientRect();
+      const scrubRect = getLastImpulseScrubberRect();
+      if (scrubRect) applyScrubAt(e.clientX - r.left, scrubRect);
+    } else if (dragMode === 'aim') {
+      state.bRatio = Math.max(-0.92, Math.min(0.92, state.bRatio + dy * 0.008));
+      syncControlsFromState();
+      updateHudAndReadouts();
+      drawCurrent();
+    } else {
+      const cam = currentCam();
+      // Natural 1:1 Turntable Drag
+      cam.yawDeg = ((cam.yawDeg - dx * 0.42 + 180) % 360) - 180;
+      cam.pitchDeg = Math.max(6, Math.min(78, cam.pitchDeg + dy * 0.34));
+      drawCurrent();
+    }
+  });
+  const endDrag = () => { dragMode = null; };
+  canvas?.addEventListener('pointerup', endDrag);
+  canvas?.addEventListener('pointercancel', endDrag);
+  canvas?.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    const cam = currentCam();
+    cam.zoom = Math.max(0.6, Math.min(2.0, cam.zoom * (e.deltaY > 0 ? 0.92 : 1.08)));
+    drawCurrent();
+  }, { passive: false });
+
+  window.addEventListener('resize', () => {
+    invalidateMetrics();
+    renderQuickControls();
+    syncMechToggleBtn();
+    drawCurrent();
+  });
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden && state.playing) setPlaying(false);
+  });
+
+  window.addEventListener('pagehide', () => {
+    if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
+    disposeMomentumLab3D();
+  });
+
+  // Register Offline Service Worker
+  if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  }
+
+  // 100% Offline-First Textbook Math Hydration (zero CDN, synchronous)
+  renderOfflineStaticMath(document);
+
+  // Initial render
+  setMechBarVisible(state.layers.showMechBar);
+  renderMissionsList();
+  renderScenariosList();
+  syncControlsFromState();
+  syncSidebarParamGroups();
+  renderSubViewBar();
+  renderQuickControls();
+  syncMiniChartUi();
+  updateHudAndReadouts();
+  drawCurrent();
+}

@@ -1,0 +1,365 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import {
+  WALL_PRESETS,
+  computeImpulseSummary,
+  evaluateImpulseForceAt,
+  evaluateImpulseTimeline,
+  sampleForceCurve
+} from '../js/core/physics-impulse.js';
+import {
+  PRESETS_1D,
+  solveCollision1D,
+  evaluateAirTrackAt,
+  solveExplosion1D,
+  evaluateExplosionAt
+} from '../js/core/physics-collision1d.js';
+import {
+  solveCollision2D,
+  evaluateCollision2DAt,
+  solveNewtonsCradle,
+  evaluateNewtonsCradleAt
+} from '../js/core/physics-collision2d.js';
+import {
+  solveBallisticPendulum,
+  evaluateBallisticAt
+} from '../js/core/physics-ballistic.js';
+import { QUICK_SCENARIOS, computeDynamicMechanismSummary } from '../js/core/scenarios.js';
+import { LAB_MISSIONS, evaluateMission } from '../js/core/missions.js';
+import { tokenizeCanvasMath, renderOfflineTexToHtml, renderOfflineMixedHtml } from '../js/core/math-render.js';
+import { renderMode1Impulse } from '../js/render/mode1-impulse.js';
+import { renderMode2Collision1D } from '../js/render/mode2-collision1d.js';
+import { renderMode3Collision2D } from '../js/render/mode3-collision2d.js';
+import { renderMode4Ballistic } from '../js/render/mode4-ballistic.js';
+import { renderConservationBarsOnCanvas, renderMiniChart } from '../js/render/mini-chart.js';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+
+function makeMockCtx() {
+  const counts = { roundRect: 0, fillText: 0, strokeText: 0 };
+  const noop = () => {};
+  const grad = () => ({ addColorStop: noop });
+  return new Proxy(
+    {
+      counts,
+      roundRect() { counts.roundRect += 1; },
+      fillText() { counts.fillText += 1; },
+      strokeText() { counts.strokeText += 1; },
+      measureText(txt) { return { width: String(txt || '').length * 6.5 }; },
+      createLinearGradient: grad,
+      createRadialGradient: grad
+    },
+    {
+      get(target, prop) { return prop in target ? target[prop] : noop; },
+      set(target, prop, value) { target[prop] = value; return true; }
+    }
+  );
+}
+
+test('Mode 1: Impulse, F_max = 2*F_avg, exact sin^2 integral = |Δp| & crumple safety', () => {
+  const conc = computeImpulseSummary({ massKg: 1000, uMs: 15, restitution: 0.15, deltaTSec: WALL_PRESETS.concrete.deltaTSec });
+  const crum = computeImpulseSummary({ massKg: 1000, uMs: 15, restitution: 0.15, deltaTSec: WALL_PRESETS.crumple.deltaTSec });
+
+  // Exact same impulse magnitude Δp regardless of Δt
+  assert.ok(Math.abs(conc.impulseMag - crum.impulseMag) < 1e-6);
+  assert.ok(Math.abs(conc.fMaxMag - 2 * conc.fAvgMag) < 1e-6);
+  assert.equal(conc.isDangerous, true);
+  assert.equal(crum.isDangerous, false);
+
+  // Integral ∫_0^Δt F(t) dt == |Δp|
+  const endEval = evaluateImpulseForceAt(conc.deltaTSec, { massKg: 1000, uMs: 15, restitution: 0.15, deltaTSec: conc.deltaTSec });
+  assert.ok(Math.abs(endEval.integralJ - conc.impulseMag) < 1e-3);
+
+  const curve = sampleForceCurve({ massKg: 1000, uMs: 15, restitution: 0.15, deltaTSec: 0.28 }, 200);
+  assert.ok(Math.abs(curve.trapezoidalArea - curve.impulseMag) / curve.impulseMag < 0.005);
+
+  const tl = evaluateImpulseTimeline(0.39, { wallType: 'concrete', massKg: 1000, uMs: 15, restitution: 0.15, deltaTSec: 0.04 });
+  assert.equal(tl.phase, 'impact');
+
+  // Visual rebound speed must match restitution e exactly (e=1 -> 1.0x, e=0.5 -> 0.5x)
+  const eps = 0.01;
+  const p1a = evaluateImpulseTimeline(0.10, { wallType: 'concrete', restitution: 1.0, deltaTSec: 0.04 });
+  const p1b = evaluateImpulseTimeline(0.10 + eps, { wallType: 'concrete', restitution: 1.0, deltaTSec: 0.04 });
+  const vInVis = Math.abs(p1b.cartOffsetM - p1a.cartOffsetM) / eps;
+
+  const p2a = evaluateImpulseTimeline(p1a.tEndImpact + 0.05, { wallType: 'concrete', restitution: 1.0, deltaTSec: 0.04 });
+  const p2b = evaluateImpulseTimeline(p1a.tEndImpact + 0.05 + eps, { wallType: 'concrete', restitution: 1.0, deltaTSec: 0.04 });
+  const vOut1 = Math.abs(p2b.cartOffsetM - p2a.cartOffsetM) / eps;
+  assert.ok(Math.abs(vOut1 / vInVis - 1.0) < 0.01, `Expected e=1 visual speed ratio 1.0, got ${vOut1 / vInVis}`);
+
+  const p3a = evaluateImpulseTimeline(p1a.tEndImpact + 0.05, { wallType: 'concrete', restitution: 0.5, deltaTSec: 0.04 });
+  const p3b = evaluateImpulseTimeline(p1a.tEndImpact + 0.05 + eps, { wallType: 'concrete', restitution: 0.5, deltaTSec: 0.04 });
+  const vOut05 = Math.abs(p3b.cartOffsetM - p3a.cartOffsetM) / eps;
+  assert.ok(Math.abs(vOut05 / vInVis - 0.5) < 0.01, `Expected e=0.5 visual speed ratio 0.5, got ${vOut05 / vInVis}`);
+});
+
+test('Mode 2: 1D elastic/inelastic collisions, exact energy loss & spring explosion', () => {
+  const eq = solveCollision1D(PRESETS_1D['equal-elastic']);
+  assert.ok(Math.abs(eq.v1) < 1e-9);
+  assert.ok(Math.abs(eq.v2 - 4) < 1e-9);
+  assert.ok(Math.abs(eq.pBefore - eq.pAfter) < 1e-9);
+  assert.ok(Math.abs(eq.ekLoss) < 1e-9);
+
+  const hl = solveCollision1D(PRESETS_1D['heavy-hits-light']);
+  assert.ok(hl.v2 > 1.8 * hl.u1 && hl.v2 < 2.0 * hl.u1);
+
+  const st = solveCollision1D(PRESETS_1D['sticky-inelastic']);
+  assert.ok(Math.abs(st.v1 - st.v2) < 1e-9);
+  assert.ok(Math.abs(st.ekLoss - st.ekLossAnalytical) < 1e-9);
+  assert.ok(Math.abs(st.pBefore - st.pAfter) < 1e-9);
+
+  // Air track momentum conserved strictly at every instant including mid-impact (before hitting track end-stop)
+  for (const t of [0.2, 0.9, 1.4, 1.45, 1.5, 1.8]) {
+    const ev = evaluateAirTrackAt(t, { m1: 3, m2: 2, u1: 5, u2: 0, e: 0.6 });
+    assert.ok(Math.abs(ev.pTotal - 15) < 1e-6, `Momentum drifted at t=${t}`);
+  }
+
+  // Air track elastic collision (e = 1.0) separates instantaneously with zero sticky clinging!
+  const scaleEq = 1.8 / 4.0;
+  const tImpactEq = 2.4 / (4.0 * scaleEq);
+  const justAfter = evaluateAirTrackAt(tImpactEq + 0.005, PRESETS_1D['equal-elastic']);
+  assert.equal(justAfter.phase, 'after');
+  assert.ok(Math.abs(justAfter.v1) < 1e-6);
+  assert.ok(Math.abs(justAfter.v2 - 4.0) < 1e-6);
+  assert.ok(justAfter.x2 - justAfter.x1 >= 0.84);
+
+  // Explosion: p1 + p2 === 0 and total Ek === springEnergyJ
+  const exp = solveExplosion1D({ m1: 2, m2: 6, springEnergyJ: 24 });
+  assert.ok(Math.abs(exp.pTotal) < 1e-9);
+  assert.ok(Math.abs(exp.ekTotal - 24) < 1e-9);
+  assert.ok(Math.abs(exp.speedRatio - 3) < 1e-9);
+  const expEv = evaluateExplosionAt(1.5, { m1: 2, m2: 6, springEnergyJ: 24 });
+  assert.ok(Math.abs(expEv.pTotal) < 1e-9);
+});
+
+test('Mode 3: 2D exact 90° theorem & Newton Cradle 200% energy violation', () => {
+  for (const br of [-0.7, -0.3, 0.25, 0.55, 0.85]) {
+    const sol = solveCollision2D({ m1: 1.5, m2: 1.5, u1: 5, bRatio: br, e: 1.0 });
+    assert.ok(Math.abs(sol.dotV) < 1e-6, `dotV not zero for bRatio=${br}`);
+    assert.ok(Math.abs(sol.sepAngleDeg - 90) < 0.05);
+    assert.equal(sol.isRightAngle, true);
+    assert.ok(Math.abs(sol.pBeforeX - sol.pAfterX) < 1e-6);
+    assert.ok(Math.abs(sol.pAfterZ) < 1e-6);
+  }
+  const ev2d = evaluateCollision2DAt(1.8, { m1: 1, m2: 1, u1: 4.5, bRatio: 0.5, e: 1.0 });
+  assert.equal(ev2d.phase, 'after');
+
+  const real = solveNewtonsCradle({ liftCount: 2, mode: 'real' });
+  assert.equal(real.outCount, 2);
+  assert.ok(Math.abs(real.ekRatioPct - 100) < 1e-6);
+  assert.equal(real.violatesEnergy, false);
+
+  const wrong = solveNewtonsCradle({ liftCount: 2, mode: 'hypothetical-wrong' });
+  assert.equal(wrong.outCount, 1);
+  assert.ok(Math.abs(wrong.pIn - wrong.pOut) < 1e-6); // momentum conserved!
+  assert.ok(Math.abs(wrong.ekRatioPct - 200) < 1e-6); // Ek doubled!
+  assert.equal(wrong.violatesEnergy, true);
+
+  const evCradle = evaluateNewtonsCradleAt(0.35, { liftCount: 2, mode: 'real' });
+  assert.equal(evCradle.angles.length, 5);
+});
+
+test('Mode 4: Ballistic pendulum 2-stage conservation & speed reconstruction', () => {
+  const sol = solveBallisticPendulum({ bulletMassKg: 0.02, blockMassKg: 1.98, bulletSpeedMs: 300, ropeLengthM: 1.5 });
+  assert.ok(Math.abs(sol.vAfterEmbed - 3.0) < 1e-9);
+  assert.ok(Math.abs(sol.ekLossFraction - 0.99) < 1e-9);
+  assert.ok(Math.abs(sol.reconstructedBulletSpeed - 300) < 1e-6);
+
+  const midSwing = evaluateBallisticAt(1.0, { bulletMassKg: 0.02, blockMassKg: 1.98, bulletSpeedMs: 300, ropeLengthM: 1.5 });
+  assert.equal(midSwing.phase, 'swing');
+  assert.ok(Math.abs((midSwing.ekNow + midSwing.epNow) - sol.ekAfterEmbed) < 1e-4);
+
+  // Smooth harmonic swing MUST reach negative angle on second half of period (no invisible wall bounce!)
+  const omega = Math.sqrt(9.81 / 1.5);
+  const tNeg = 0.72 + (1.5 * Math.PI) / omega;
+  const negSwing = evaluateBallisticAt(tNeg, { bulletMassKg: 0.02, blockMassKg: 1.98, bulletSpeedMs: 300, ropeLengthM: 1.5 });
+  assert.ok(negSwing.angleRad < -0.1, `Expected negative pendulum angle, got ${negSwing.angleRad}`);
+  assert.ok(Math.abs((negSwing.ekNow + negSwing.epNow) - sol.ekAfterEmbed) < 1e-4);
+
+  // 1D air track end-stop non-interpenetration for heavy-hits-light at late time
+  const late = evaluateAirTrackAt(4.5, PRESETS_1D['heavy-hits-light']);
+  assert.ok(late.x2 - late.x1 >= 0.86, `Gliders interpenetrated: x1=${late.x1}, x2=${late.x2}`);
+});
+
+test('Missions (8) solve cleanly & Scenarios (10) return valid summaries', () => {
+  assert.equal(LAB_MISSIONS.length, 8);
+  for (const m of LAB_MISSIONS) {
+    const ev = evaluateMission(m.id, m.solvePatch);
+    assert.ok(ev && ev.completed, `Mission ${m.id} must pass with solvePatch`);
+  }
+  assert.equal(QUICK_SCENARIOS.length, 10);
+  for (const sc of QUICK_SCENARIOS) {
+    const sum = computeDynamicMechanismSummary(sc.patch);
+    assert.ok(sum.titleTh.length > 0 && sum.bodyTh.length > 0);
+  }
+});
+
+test('Smoke render all 8 sub-views with ZERO roundRect pill boxes on Canvas', () => {
+  const cases = [
+    { activeMode: 'mode1', mode1SubView: '1A', wallType: 'concrete' },
+    { activeMode: 'mode1', mode1SubView: '1B', wallType: 'crumple' },
+    { activeMode: 'mode2', mode2SubView: '2A', m1: 2, m2: 2, u1: 4, u2: 0, restitution1d: 1 },
+    { activeMode: 'mode2', mode2SubView: '2B', expM1: 2, expM2: 6, springEnergyJ: 24 },
+    { activeMode: 'mode3', mode3SubView: '3A', m1_2d: 1, m2_2d: 1, u1_2d: 4.5, bRatio: 0.55, restitution2d: 1 },
+    { activeMode: 'mode3', mode3SubView: '3B', cradleLift: 2, cradleMode: 'hypothetical-wrong' },
+    { activeMode: 'mode4', mode4SubView: '4A', bulletMassG: 20, blockMassKg: 1.98, bulletSpeedMs: 300 },
+    { activeMode: 'mode4', mode4SubView: '4B', bulletMassG: 20, blockMassKg: 1.98, bulletSpeedMs: 360 }
+  ];
+  for (const st of cases) {
+    const ctx = makeMockCtx();
+    const rect = { x: 0, y: 50, w: 800, h: 520 };
+    if (st.activeMode === 'mode1') renderMode1Impulse(ctx, rect, st, {}, { isDark: true });
+    else if (st.activeMode === 'mode2') renderMode2Collision1D(ctx, rect, st, {}, { isDark: true });
+    else if (st.activeMode === 'mode3') renderMode3Collision2D(ctx, rect, st, {}, { isDark: true });
+    else renderMode4Ballistic(ctx, rect, st, {}, { isDark: true });
+    assert.equal(ctx.counts.roundRect, 0, `roundRect detected in ${st.activeMode}`);
+  }
+});
+
+test('Hygiene: Zero Emoji, Night-Vision Policy, PMREMGenerator, matchMedia Split guard & SW precache', () => {
+  const emojiRe = /\p{Extended_Pictographic}/gu;
+  const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((d) => {
+    if (d.name === '.git' || d.name === 'node_modules') return [];
+    const p = path.join(dir, d.name);
+    if (d.isDirectory()) return walk(p);
+    return /\.(html|css|js|mjs|webmanifest)$/.test(d.name) ? [p] : [];
+  });
+  for (const f of walk(ROOT)) {
+    const src = fs.readFileSync(f, 'utf8');
+    const hits = src.match(emojiRe);
+    assert.equal(hits, null, `Emoji found in ${path.relative(ROOT, f)}: ${hits}`);
+  }
+
+  const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  assert.match(html, /id="nightVisionBtn"[^>]*hidden[^>]*data-disable-night-vision="true"/);
+  assert.match(html, /data-sim-category="physics"/);
+
+  const css = fs.readFileSync(path.join(ROOT, 'styles/main.css'), 'utf8');
+  assert.match(css, /#mcCanvas[\s\S]*?touch-action:\s*none;/);
+
+  const pbr = fs.readFileSync(path.join(ROOT, 'js/render/pbr-lab-engine.js'), 'utf8');
+  assert.match(pbr, /physics-lab-core\.js/);
+  assert.match(pbr, /compositeRetinaWebGL/);
+  assert.match(pbr, /velcro1/);
+  assert.match(pbr, /rubberDamper/);
+  assert.match(pbr, /midCoil/);
+
+  const corePath = fs.existsSync(path.join(ROOT, 'share', 'realworld', 'physics-lab-core.js'))
+    ? path.join(ROOT, 'share', 'realworld', 'physics-lab-core.js')
+    : path.resolve(ROOT, '..', '..', 'share', 'realworld', 'physics-lab-core.js');
+  const core = fs.readFileSync(corePath, 'utf8');
+  assert.match(core, /ACESFilmicToneMapping/);
+  assert.match(core, /PCFSoftShadowMap/);
+  assert.match(core, /getMaxAnisotropy/);
+  assert.match(core, /PMREMGenerator/);
+
+  const app = fs.readFileSync(path.join(ROOT, 'js/app.js'), 'utf8');
+  assert.match(app, /matchMedia\('\(max-width: 1023px\)'\)/);
+  assert.match(app, /impulseProgress:\s*0,/);
+  assert.match(app, /simTime2:\s*0,/);
+  assert.match(app, /simTime3A:\s*0,/);
+  assert.match(app, /simTime3B:\s*0,/);
+  assert.match(app, /simTime4:\s*0,/);
+
+  const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
+  assert.match(sw, /CACHE_NAME\s*=\s*'momentum-collisions-v8'/);
+  assert.match(sw, /physics-lab-core\.js/);
+  assert.match(sw, /math-render\.js/);
+  assert.match(sw, /mini-chart\.js/);
+  assert.match(sw, /ignoreSearch:\s*true/);
+  assert.match(sw, /pbr-lab-engine\.js/);
+  assert.match(sw, /three\.module\.min\.js/);
+  assert.match(sw, /diorama-core\.js/);
+});
+
+test('Offline-First Math: zero external CDN links, stacked fractions, radicals & Canvas tokens', () => {
+  const tokens = tokenizeCanvasMath('F_max = 120 kN, v1 = 4 m/s, Ek = 16 J, h_max = 0.45 m');
+  assert.ok(tokens.some((t) => t.kind === 'var' && t.value === 'F'));
+  assert.ok(tokens.some((t) => t.kind === 'sub' && t.value === 'max'));
+  assert.ok(tokens.some((t) => t.kind === 'var' && t.value === 'v'));
+  assert.ok(tokens.some((t) => t.kind === 'sub' && t.value === '1'));
+  assert.ok(tokens.some((t) => t.kind === 'var' && t.value === 'E'));
+  assert.ok(tokens.some((t) => t.kind === 'sub' && t.value === 'k'));
+  assert.ok(tokens.some((t) => t.kind === 'var' && t.value === 'h'));
+
+  const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  assert.equal(/ระยะเวลายุดตัว/.test(html), false, 'Thai typo ระยะเวลายุดตัว must be fixed');
+  assert.match(html, /สัมประสิทธิ์การคืนตัว.*อัตราส่วนความเร็วแยกออกหลังชน/);
+  assert.equal(/https?:\/\/cdn\./i.test(html), false, 'index.html must NOT load external CDN URLs');
+  assert.equal(/jsdelivr/i.test(html), false, 'index.html must NOT reference jsdelivr');
+  assert.equal(/<(?:link|script)[^>]+(?:href|src)=["']https?:\/\//i.test(html), false, 'index.html must be 100% offline-first');
+  assert.match(html, /id="mcMechFormula"/);
+  const latexCount = (html.match(/data-latex="/g) || []).length;
+  assert.ok(latexCount >= 20, `Expected >= 20 [data-latex] spans, got ${latexCount}`);
+
+  const fracHtml = renderOfflineTexToHtml('u = \\frac{m+M}{m}\\sqrt{2gh}');
+  assert.match(fracHtml, /class="mc-frac"/);
+  assert.match(fracHtml, /class="mc-sqrt"/);
+  assert.match(fracHtml, /<var>u<\/var>/);
+  assert.equal(/\\frac|\\sqrt/.test(fracHtml), false);
+
+  const mixed = renderOfflineMixedHtml('ยอด $F_{\\max} = 2F_{\\mathrm{avg}}$ ปลอดภัย');
+  assert.match(mixed, /<sub>/);
+  assert.equal(/\\max|\\mathrm/.test(mixed), false);
+
+  const degHtml = renderOfflineTexToHtml('(90^\\circ)');
+  assert.match(degHtml, /90°/);
+  assert.equal(/\\circ/.test(degHtml), false);
+
+  const sc = computeDynamicMechanismSummary({ activeMode: 'mode1', mode1SubView: '1B' });
+  assert.ok(sc.formulaTex && sc.formulaTex.length > 5);
+  assert.ok(sc.bodyTex && sc.bodyTex.includes('$'));
+});
+
+test('v8 Realism: elasto-plastic crumple dx/dτ===v, exact embed conservation, smooth turning point & zero pill mini-chart', () => {
+  // Mode 1: e = 0 plastic crush is strictly monotonic and retains 100% permanent deformation
+  const pEnd0 = evaluateImpulseForceAt(0.28, { restitution: 0.0, deltaTSec: 0.28 });
+  assert.ok(Math.abs(pEnd0.residualDeformFrac - 1.0) < 1e-6);
+  const pMid0 = evaluateImpulseForceAt(0.14, { restitution: 0.0, deltaTSec: 0.28 });
+  const pLate0 = evaluateImpulseForceAt(0.24, { restitution: 0.0, deltaTSec: 0.28 });
+  assert.ok(pLate0.deformFrac > pMid0.deformFrac, 'Plastic crush must increase while v > 0');
+
+  // Mode 1: e = 0.15 retains permanent plastic crush (> 0.9), e = 1.0 springs back to 0
+  const pEnd15 = evaluateImpulseForceAt(0.28, { restitution: 0.15, deltaTSec: 0.28 });
+  assert.ok(pEnd15.residualDeformFrac > 0.9, `Expected residual crush > 0.9, got ${pEnd15.residualDeformFrac}`);
+  const pEnd1 = evaluateImpulseForceAt(0.28, { restitution: 1.0, deltaTSec: 0.28 });
+  assert.ok(Math.abs(pEnd1.residualDeformFrac) < 1e-6);
+
+  // Mode 2B: primed spring gap starts symmetrically at ±0.52
+  const exp0 = evaluateExplosionAt(0, { m1: 2, m2: 6, springEnergyJ: 24 });
+  assert.ok(Math.abs(exp0.x1 + 0.52) < 1e-6);
+  assert.ok(Math.abs(exp0.x2 - 0.52) < 1e-6);
+
+  // Mode 4: exact embed momentum & energy conservation + zero velocity teleportation when h > L
+  const emb = evaluateBallisticAt(0.52, { bulletMassKg: 0.02, blockMassKg: 1.98, bulletSpeedMs: 300, ropeLengthM: 1.5 });
+  assert.equal(emb.phase, 'embed');
+  const pSumEmbed = 0.02 * emb.vBullet + 1.98 * emb.vBlock;
+  assert.ok(Math.abs(pSumEmbed - emb.solution.pInitial) < 1e-6, `Embed momentum mismatch: ${pSumEmbed}`);
+  assert.ok(Math.abs((emb.ekNow + emb.heatJ) - emb.solution.ekBefore) < 1e-4, 'Embed energy mismatch');
+
+  const highSol = solveBallisticPendulum({ bulletMassKg: 0.08, blockMassKg: 0.5, bulletSpeedMs: 550, ropeLengthM: 0.8 });
+  assert.equal(highSol.exceedsHorizontal, true);
+  const peakHigh = evaluateBallisticAt(highSol.ropeLengthM > 0 ? (0.28 + 0.17 + (Math.PI * 0.5) / Math.sqrt(9.81 / 0.8)) : 1, {
+    bulletMassKg: 0.08, blockMassKg: 0.5, bulletSpeedMs: 550, ropeLengthM: 0.8
+  });
+  assert.ok(Math.abs(peakHigh.vBlock) < 0.05, `Expected smooth turnaround v≈0, got ${peakHigh.vBlock}`);
+
+  // Mini-chart & conservation bars render with ZERO roundRect calls across all modes
+  for (const activeMode of ['mode1', 'mode2', 'mode3', 'mode4']) {
+    const ctx = makeMockCtx();
+    renderConservationBarsOnCanvas(ctx, 260, 122, { activeMode }, true);
+    assert.equal(ctx.counts.roundRect, 0, `roundRect found in mini-chart ${activeMode}`);
+    renderMiniChart({ width: 260, height: 122, getBoundingClientRect: () => ({ width: 260, height: 122 }), getContext: () => ctx }, { activeMode }, { view: 'curve', isDark: true });
+    assert.equal(ctx.counts.roundRect, 0, `roundRect found in mini-curve ${activeMode}`);
+  }
+
+  // Canonical Thai terminology: zero ขีปนาวุธลูกตุ้ม remaining
+  for (const rel of ['index.html', 'js/core/scenarios.js', 'js/core/missions.js', 'js/app.js']) {
+    const txt = fs.readFileSync(path.join(ROOT, rel), 'utf8');
+    assert.equal(/ขีปนาวุธลูกตุ้ม/.test(txt), false, `Found deprecated term ขีปนาวุธลูกตุ้ม in ${rel}`);
+  }
+});
