@@ -1,5 +1,5 @@
 const CACHE_PREFIX = 'momentum-collisions-';
-const CACHE_NAME = 'momentum-collisions-v11';
+const CACHE_NAME = 'momentum-collisions-v12';
 
 const PRECACHE_URLS = [
   './',

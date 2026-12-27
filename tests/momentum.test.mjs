@@ -280,7 +280,7 @@ test('Hygiene: Zero Emoji, Night-Vision Policy, PMREMGenerator, matchMedia Split
   assert.match(app, /simTime4:\s*0,/);
 
   const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
-  assert.match(sw, /CACHE_NAME\s*=\s*'momentum-collisions-v11'/);
+  assert.match(sw, /CACHE_NAME\s*=\s*'momentum-collisions-v12'/);
   assert.match(sw, /physics-lab-core\.js/);
   assert.match(sw, /tikz-diagram-core\.js/);
   assert.match(sw, /diagram-2d\.js/);
