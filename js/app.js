@@ -5,26 +5,26 @@
  * Mode 3A aim-line drag, 8 Missions, 10 Scenarios, Split 50:50 & Offline PWA.
  */
 
-import { WALL_PRESETS, computeImpulseSummary, evaluateImpulseTimeline } from './core/physics-impulse.js?v=22';
-import { PRESETS_1D, solveCollision1D, evaluateAirTrackAt, solveExplosion1D } from './core/physics-collision1d.js?v=22';
-import { solveCollision2D, evaluateCollision2DAt, solveNewtonsCradle } from './core/physics-collision2d.js?v=22';
-import { solveBallisticPendulum, evaluateBallisticAt } from './core/physics-ballistic.js?v=22';
-import { QUICK_SCENARIOS, getActiveParamSubview, computeDynamicMechanismSummary, MC_BRIDGE_SCHEMA } from './core/scenarios.js?v=22';
-import { LAB_MISSIONS, GLOSSARY_TERMS, canUnlockMissionSolve, evaluateMission } from './core/missions.js?v=22';
-import { renderOfflineStaticMath, renderOfflineMixedHtml, renderOfflineTexToHtml } from './core/math-render.js?v=22';
+import { WALL_PRESETS, computeImpulseSummary, evaluateImpulseTimeline } from './core/physics-impulse.js?v=23';
+import { PRESETS_1D, solveCollision1D, evaluateAirTrackAt, solveExplosion1D } from './core/physics-collision1d.js?v=23';
+import { solveCollision2D, evaluateCollision2DAt, solveNewtonsCradle } from './core/physics-collision2d.js?v=23';
+import { solveBallisticPendulum, evaluateBallisticAt } from './core/physics-ballistic.js?v=23';
+import { QUICK_SCENARIOS, getActiveParamSubview, computeDynamicMechanismSummary, MC_BRIDGE_SCHEMA } from './core/scenarios.js?v=23';
+import { LAB_MISSIONS, GLOSSARY_TERMS, canUnlockMissionSolve, evaluateMission } from './core/missions.js?v=23';
+import { renderOfflineStaticMath, renderOfflineMixedHtml, renderOfflineTexToHtml } from './core/math-render.js?v=23';
 import { drawStaticBackdrop, getDefaultPhysicsLayers } from '../share/realworld/physics-lab-core.js?v=10';
 import { G_DEFAULT } from '../share/realworld/physics-solvers.js?v=10';
 import { parseSimBridgeParams } from '../share/sim-bridge.js?v=10';
 import { attachSharedLabControls, initPhysicsGoldenUx } from '../share/physics-lab-shell.js?v=10';
 import { applyExternalThemeSync } from '../share/aurora-sidebar.js?v=10';
-import { renderMode1Impulse, getLastImpulseScrubberRect, drawImpulseForceGraph } from './render/mode1-impulse.js?v=22';
-import { renderMode2Collision1D } from './render/mode2-collision1d.js?v=22';
-import { renderMode3Collision2D, getLastBilliardAimHandle } from './render/mode3-collision2d.js?v=22';
-import { renderMode4Ballistic, drawBallisticDiagnosticPanel } from './render/mode4-ballistic.js?v=22';
-import { renderModeDiagram2D, getLastDiagramAimHandle } from './render/diagram-2d.js?v=22';
-import { renderLiveCharts } from './render/charts.js?v=22';
-import { renderMiniChart } from './render/mini-chart.js?v=22';
-import { disposeMomentumLab3D } from './render/pbr-lab-engine.js?v=22';
+import { renderMode1Impulse, getLastImpulseScrubberRect, drawImpulseForceGraph } from './render/mode1-impulse.js?v=23';
+import { renderMode2Collision1D } from './render/mode2-collision1d.js?v=23';
+import { renderMode3Collision2D, getLastBilliardAimHandle } from './render/mode3-collision2d.js?v=23';
+import { renderMode4Ballistic, drawBallisticDiagnosticPanel } from './render/mode4-ballistic.js?v=23';
+import { renderModeDiagram2D, getLastDiagramAimHandle } from './render/diagram-2d.js?v=23';
+import { renderLiveCharts } from './render/charts.js?v=23';
+import { renderMiniChart } from './render/mini-chart.js?v=23';
+import { disposeMomentumLab3D } from './render/pbr-lab-engine.js?v=23';
 import { drawCleanLabel, getCleanLabelColors } from '../share/canvas-labels.js?v=10';
 
 const TIP_KEY = 'mc_tip_dismissed_v1';
@@ -235,6 +235,7 @@ export function initMomentumCollisionsApp({ initAuroraSidebar, toggleColorMode }
   const miniCollapseBtn = document.getElementById('mcMiniCollapseBtn');
   const fbdBtn = document.getElementById('mcFbdBtn');
   const chartsParamSwitch = document.getElementById('mcChartsParamSwitch');
+  const chartsParamWrap = document.getElementById('mcChartsParamWrap');
 
   const syncGravityUi = () => {
     const gVal = Number(state.g);
@@ -549,6 +550,7 @@ export function initMomentumCollisionsApp({ initAuroraSidebar, toggleColorMode }
     const isCharts = state.activeMode === 'charts';
     document.body.classList.toggle('is-charts-mode', isCharts);
     if (chartsParamSwitch) chartsParamSwitch.hidden = !isCharts;
+    if (chartsParamWrap) chartsParamWrap.hidden = !isCharts;
     const sv = isCharts ? chartsParamGroup : getActiveParamSubview(state);
     document.querySelectorAll('[data-chart-param]').forEach((b) => {
       b.classList.toggle('is-active', b.getAttribute('data-chart-param') === chartsParamGroup);

@@ -12,7 +12,7 @@
   <link rel="icon" type="image/svg+xml" href="./assets/icon.svg">
   <link rel="stylesheet" href="./share/aurora-shell.css?v=10">
   <link rel="stylesheet" href="./share/physics-lab-shell.css?v=10">
-  <link rel="stylesheet" href="./styles/main.css?v=22">
+  <link rel="stylesheet" href="./styles/main.css?v=23">
 </head>
 
 <body class="pl-stage-view">
@@ -164,11 +164,14 @@
             <button type="button" class="pl-term-chip" data-term="CenterOfMass">จุด CM</button>
             <button type="button" class="pl-term-chip" data-term="BallisticPendulum">ขีปนศาสตร์</button>
           </div>
-          <div class="pl-seg pl-charts-param-switch" id="mcChartsParamSwitch" hidden role="group" aria-label="เลือกหัวข้อตัวแปรสำหรับกราฟ">
-            <button type="button" class="pl-seg-btn is-active" data-chart-param="1">แรงดล</button>
-            <button type="button" class="pl-seg-btn" data-chart-param="2A">ชน 1D</button>
-            <button type="button" class="pl-seg-btn" data-chart-param="3A">ชน 2D</button>
-            <button type="button" class="pl-seg-btn" data-chart-param="4">ลูกตุ้ม</button>
+          <div class="pl-charts-param-wrap" id="mcChartsParamWrap" hidden>
+            <div class="pl-field-head" style="margin-top:4px;margin-bottom:2px;"><span style="font-size:0.75rem;color:var(--text-muted);font-weight:600;">เลือกหมวดวิเคราะห์บนกราฟ:</span></div>
+            <div class="pl-seg pl-charts-param-switch" id="mcChartsParamSwitch" hidden role="group" aria-label="เลือกหัวข้อตัวแปรสำหรับกราฟ">
+              <button type="button" class="pl-seg-btn is-active" data-chart-param="1">แรงดล</button>
+              <button type="button" class="pl-seg-btn" data-chart-param="2A">ชน 1D</button>
+              <button type="button" class="pl-seg-btn" data-chart-param="3A">ชน 2D</button>
+              <button type="button" class="pl-seg-btn" data-chart-param="4">ลูกตุ้ม</button>
+            </div>
           </div>
           <!-- Mode 1: Impulse & Crumple Zone -->
           <div class="gg-rpg-card pl-card pl-subview-group" data-param-subview="1">
@@ -232,7 +235,7 @@
                 <div class="pl-field">
                   <div class="pl-field-head"><div class="pl-label-wrap"><label for="slRestitution1d">สัมประสิทธิ์การคืนตัว (<span data-latex="e">e</span>)</label><button type="button" class="pl-term-btn" data-term="Restitution" aria-label="คำอธิบายสัมประสิทธิ์การคืนตัว">?</button></div><span class="pl-val" id="slRestitution1dVal">1.00</span></div>
                   <input type="range" id="slRestitution1d" min="0" max="1" step="0.05" value="1.0">
-                  <p class="pl-field-hint"><span data-latex="e = \frac{v_{2n}-v_{1n}}{u_{1n}-u_{2n}}">e = (v₂ₙ−v₁ₙ)/(u₁ₙ−u₂ₙ)</span> • 0 = ไม่เด้งแนวตั้งฉาก, 1 = ยืดหยุ่นสมบูรณ์</p>
+                  <p class="pl-field-hint"><span data-latex="e = \frac{v_2 - v_1}{u_1 - u_2}">e = (v<sub>2</sub> − v<sub>1</sub>)/(u<sub>1</sub> − u<sub>2</sub>)</span> • 0 = ชนแล้วติดกันไป, 1 = ชนยืดหยุ่นสมบูรณ์</p>
                 </div>
               </div>
             </details>
@@ -286,7 +289,7 @@
                 <div class="pl-field">
                   <div class="pl-field-head"><label for="slRestitution2d">สัมประสิทธิ์การคืนตัว (<span data-latex="e">e</span>)</label><span class="pl-val" id="slRestitution2dVal">1.00</span></div>
                   <input type="range" id="slRestitution2d" min="0" max="1" step="0.05" value="1.0">
-                  <p class="pl-field-hint"><span data-latex="e = \frac{v_{2n}-v_{1n}}{u_{1n}-u_{2n}}">e = (v₂ₙ−v₁ₙ)/(u₁ₙ−u₂ₙ)</span> • 0 = ไม่เด้งแนวตั้งฉาก, 1 = ยืดหยุ่นสมบูรณ์</p>
+                  <p class="pl-field-hint"><span data-latex="e = \frac{v_2 - v_1}{u_1 - u_2}">e = (v<sub>2</sub> − v<sub>1</sub>)/(u<sub>1</sub> − u<sub>2</sub>)</span> • 0 = ชนแล้วติดกันไป, 1 = ชนยืดหยุ่นสมบูรณ์</p>
                 </div>
               </div>
             </details>
@@ -438,7 +441,7 @@
       <aside class="pl-mini-chart" id="mcMiniChartCard" aria-label="กราฟสดคู่ภาพจำลอง">
         <div class="pl-mini-chart-head">
           <div class="pl-mini-tabs" role="tablist" aria-label="สลับมุมมองกราฟจิ๋ว">
-            <button type="button" class="pl-mini-tab is-active" id="mcMiniTabBars" data-mini-view="bars" role="tab" aria-selected="true">แท่งอนุรักษ์</button>
+            <button type="button" class="pl-mini-tab is-active" id="mcMiniTabBars" data-mini-view="bars" role="tab" aria-selected="true">แท่งโมเมนตัม/พลังงาน</button>
             <button type="button" class="pl-mini-tab" id="mcMiniTabCurve" data-mini-view="curve" role="tab" aria-selected="false">กราฟเส้น</button>
           </div>
           <div class="pl-mini-actions">
@@ -477,9 +480,9 @@
       </div>
       <div class="pl-chart-grid">
         <article class="pl-chart-card pl-chart-card-wide">
-          <h2>กราฟแท่งเปรียบเทียบโมเมนตัมและพลังงานแบบสด (Σp • ΣEk • ΔEloss)</h2>
-          <div class="chart-formula" data-latex="\sum E_{k,\mathrm{before}} = \sum E_k + E_p + \Delta E_{\mathrm{loss}}">ΣEk,ก่อนชน = ΣEk + Ep + ΔEloss</div>
-          <p>เส้นประ 100% แทนค่าก่อนชน ช่วยเชื่อมโยงความต่างระหว่างระบบปิดกับระบบที่มีแรงภายนอก</p>
+          <h2 id="mcChartConservationTitle">กราฟแท่งเปรียบเทียบโมเมนตัมและพลังงานแบบสด (Σp • ΣEk • ΔEloss)</h2>
+          <div class="chart-formula" id="mcChartConservationFormula">ΣE<sub>k,ก่อนชน</sub> = ΣE<sub>k</sub> + E<sub>p</sub> + ΔE<sub>loss</sub></div>
+          <p id="mcChartConservationSub">เส้นประ 100% แทนค่าก่อนชน ช่วยเชื่อมโยงความต่างระหว่างระบบปิดกับระบบที่มีแรงภายนอก</p>
           <canvas id="mcChartConservation" class="pl-chart-canvas"></canvas>
         </article>
         <article class="pl-chart-card">
@@ -567,7 +570,7 @@
 
   <script type="module">
     import { initAuroraSidebar, toggleColorMode } from './share/aurora-sidebar.js?v=10';
-    import { initMomentumCollisionsApp } from './js/app.js?v=22';
+    import { initMomentumCollisionsApp } from './js/app.js?v=23';
     initMomentumCollisionsApp({ initAuroraSidebar, toggleColorMode });
   </script>
   <div class="pl-term-popover" id="mcTermPopover" role="dialog" aria-modal="false" hidden>

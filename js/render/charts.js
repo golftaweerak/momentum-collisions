@@ -4,11 +4,11 @@
  * auto-scaled small-loss ΔEk curve, and live current-state marker dots.
  */
 
-import { WALL_PRESETS, evaluateImpulseTimeline, sampleForceCurve } from '../core/physics-impulse.js?v=22';
-import { solveCollision1D } from '../core/physics-collision1d.js?v=22';
-import { solveCollision2D } from '../core/physics-collision2d.js?v=22';
-import { solveBallisticPendulum } from '../core/physics-ballistic.js?v=22';
-import { renderConservationBarsOnCanvas } from './mini-chart.js?v=22';
+import { WALL_PRESETS, evaluateImpulseTimeline, sampleForceCurve } from '../core/physics-impulse.js?v=23';
+import { solveCollision1D } from '../core/physics-collision1d.js?v=23';
+import { solveCollision2D } from '../core/physics-collision2d.js?v=23';
+import { solveBallisticPendulum } from '../core/physics-ballistic.js?v=23';
+import { renderConservationBarsOnCanvas } from './mini-chart.js?v=23';
 
 function prepCanvas(canvas) {
   if (!canvas) return null;
@@ -300,10 +300,37 @@ function renderConservationChart(state, isDark) {
 }
 
 export function renderLiveCharts(state, isDark = true) {
+  const grp = state.chartsParamGroup || '1';
   const effMode = state.activeMode === 'charts'
-    ? (state.chartsParamGroup === '2' ? 'mode2' : state.chartsParamGroup === '3A' || state.chartsParamGroup === '3B' ? 'mode3' : state.chartsParamGroup === '4' ? 'mode4' : 'mode1')
+    ? ((grp === '2A' || grp === '2B' || grp === '2') ? 'mode2' : (grp === '3A' || grp === '3B') ? 'mode3' : grp === '4' ? 'mode4' : 'mode1')
     : state.activeMode;
-  const effState = { ...state, activeMode: effMode, mode3SubView: state.chartsParamGroup === '3B' ? '3B' : state.mode3SubView };
+  const effSub2 = grp === '2B' ? '2B' : (grp === '2A' ? '2A' : state.mode2SubView);
+  const effSub3 = grp === '3B' ? '3B' : state.mode3SubView;
+  const effState = { ...state, activeMode: effMode, mode2SubView: effSub2, mode3SubView: effSub3 };
+
+  if (typeof document !== 'undefined') {
+    const titleEl = document.getElementById('mcChartConservationTitle');
+    const formEl = document.getElementById('mcChartConservationFormula');
+    const subEl = document.getElementById('mcChartConservationSub');
+    if (effMode === 'mode1') {
+      if (titleEl) titleEl.textContent = 'ระบบเปิด: แรงดลกำแพงเปลี่ยนโมเมนตัม (Σp • ΣEk • ΔEloss)';
+      if (formEl) formEl.innerHTML = 'J = ∫F(t) dt = Δp = m(v − u) • ระบบเปิด กำแพงออกแรงดลเปลี่ยนโมเมนตัม';
+      if (subEl) subEl.textContent = 'เส้นประ 100% แทนค่าก่อนชน กำแพงออกแรงภายนอกทำให้โมเมนตัมรวมเปลี่ยนทิศ';
+    } else if (effMode === 'mode2' && effSub2 === '2B') {
+      if (titleEl) titleEl.textContent = 'แยกส่วน 1D: Σp = 0 คงตัว • พลังงานสปริง → ΣEk';
+      if (formEl) formEl.innerHTML = 'Σp = m<sub>1</sub>v<sub>1</sub> + m<sub>2</sub>v<sub>2</sub> = 0 • E<sub>sp</sub> → ΣE<sub>k</sub> เพิ่มขึ้น';
+      if (subEl) subEl.textContent = 'พลังงานศักย์สปริงเปลี่ยนเป็นพลังงานจลน์รวม (ไม่ใช่การชนสูญเสียพลังงาน)';
+    } else if (effMode === 'mode4') {
+      if (titleEl) titleEl.textContent = 'ลูกตุ้มขีปนศาสตร์: แยก 2 ช่วง (Σp • Ek • Ep • Q)';
+      if (formEl) formEl.innerHTML = 'ช่วง 1 ฝังตัว: อนุรักษ์ Σp เหลือ E<sub>k,หลังชน</sub> = [m/(m+M)]E<sub>k0</sub> • ช่วง 2 แกว่งขึ้น: E<sub>k</sub> → E<sub>p</sub>';
+      if (subEl) subEl.textContent = 'ช่วงฝังตัวเสียพลังงานจลน์เป็นความร้อน Q สูงมาก • ช่วงแกว่งขึ้นจึงอนุรักษ์พลังงานกล';
+    } else {
+      if (titleEl) titleEl.textContent = 'ระบบปิด: เปรียบเทียบโมเมนตัมและพลังงานจลน์ (Σp • ΣEk • ΔEloss)';
+      if (formEl) formEl.innerHTML = 'Σp<sub>i</sub> = Σp<sub>f</sub> คงตัว • ΣE<sub>k,ก่อนชน</sub> = ΣE<sub>k</sub> + ΔE<sub>loss</sub>';
+      if (subEl) subEl.textContent = 'เส้นประ 100% แทนค่าก่อนชน ชนยืดหยุ่น (e = 1) เสียพลังงาน 0%';
+    }
+  }
+
   renderConservationChart(effState, isDark);
   renderImpulseChart(state, isDark);
   renderRestitutionChart(state, isDark);

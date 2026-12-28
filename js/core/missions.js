@@ -3,10 +3,10 @@
  * Zero DOM / Canvas dependencies. Zero Emoji. Zero Raw LaTeX/Markdown.
  */
 
-import { computeImpulseSummary } from './physics-impulse.js?v=22';
-import { solveCollision1D, solveExplosion1D } from './physics-collision1d.js?v=22';
-import { solveCollision2D, solveNewtonsCradle } from './physics-collision2d.js?v=22';
-import { solveBallisticPendulum } from './physics-ballistic.js?v=22';
+import { computeImpulseSummary } from './physics-impulse.js?v=23';
+import { solveCollision1D, solveExplosion1D } from './physics-collision1d.js?v=23';
+import { solveCollision2D, solveNewtonsCradle } from './physics-collision2d.js?v=23';
+import { solveBallisticPendulum } from './physics-ballistic.js?v=23';
 
 export const GLOSSARY_TERMS = {
   Impulse: {
