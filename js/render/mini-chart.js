@@ -12,10 +12,10 @@
  *        - Mode 4: h(u) parabola + current dot + h = L slack limit
  */
 
-import { WALL_PRESETS, evaluateImpulseTimeline, sampleForceCurve } from '../core/physics-impulse.js?v=23';
-import { solveCollision1D, evaluateAirTrackAt, evaluateExplosionAt } from '../core/physics-collision1d.js?v=23';
-import { solveCollision2D, evaluateCollision2DAt, solveNewtonsCradle } from '../core/physics-collision2d.js?v=23';
-import { solveBallisticPendulum, evaluateBallisticAt } from '../core/physics-ballistic.js?v=23';
+import { WALL_PRESETS, evaluateImpulseTimeline, sampleForceCurve } from '../core/physics-impulse.js?v=24';
+import { solveCollision1D, evaluateAirTrackAt, evaluateExplosionAt } from '../core/physics-collision1d.js?v=24';
+import { solveCollision2D, evaluateCollision2DAt, solveNewtonsCradle } from '../core/physics-collision2d.js?v=24';
+import { solveBallisticPendulum, evaluateBallisticAt } from '../core/physics-ballistic.js?v=24';
 
 function prepCanvas(canvas) {
   if (!canvas) return null;
@@ -204,6 +204,7 @@ function computeConservationSnapshot(state) {
   const bNote = sim.phase === 'flight'
     ? 'ก่อนชน: พลังงานจลน์ทั้งหมดอยู่ที่กระสุน (ยังไม่เสีย Q)'
     : (sim.phase === 'embed' ? 'อนุรักษ์ Σp เท่านั้น • Ek หลังชน = [m/(m+M)]Ek0' : 'ช่วงแกว่ง: Ek → Ep (อนุรักษ์พลังงานกล • Σp ไม่คงตัว)');
+  const bNoteFinal = sol.exceedsHorizontal ? `${bNote} • เชือกเริ่มหย่อน (h > L)` : bNote;
   return {
     title: bTitle,
     bipolarP: true,
@@ -216,7 +217,7 @@ function computeConservationSnapshot(state) {
     lossFrac: heatFrac,
     lossText: `${(heatFrac * 100).toFixed(1)}%`,
     scaleMax: 1.0,
-    note: bNote
+    note: bNoteFinal
   };
 }
 
@@ -498,7 +499,8 @@ function renderMiniCurve(ctx, w, h, state, isDark) {
     ctx.font = '500 9px Sarabun, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'bottom';
-    ctx.fillText(sol.isRightAngle ? 'ตั้งฉาก 90.0° พอดี' : `มุมแยกตัว ${sol.sepAngleDeg.toFixed(1)}°`, w * 0.5, h - 3);
+    const isHeadOnStop = Math.abs(sol.bRatio) <= 0.03 && sol.speed1 <= 1e-4;
+    ctx.fillText(sol.isRightAngle ? 'ตั้งฉาก 90.0° พอดี' : (isHeadOnStop ? 'ชนตรง (v₁ = 0 ไม่นิยามมุม)' : `มุมแยกตัว ${sol.sepAngleDeg.toFixed(1)}°`), w * 0.5, h - 3);
     return;
   }
 
@@ -508,15 +510,29 @@ function renderMiniCurve(ctx, w, h, state, isDark) {
   }
 
   // Mode 4: h(u) parabola
+  const ropeL = state.pendulumLenM ?? 1.5;
   const maxSol = solveBallisticPendulum({
     bulletMassKg: (state.bulletMassG ?? 20) / 1000,
     blockMassKg: state.blockMassKg ?? 1.98,
     bulletSpeedMs: 600,
-    ropeLengthM: state.pendulumLenM ?? 1.5,
+    ropeLengthM: ropeL,
     g: state.g
   });
   const maxHCm = Math.max(20, maxSol.maxHeightM * 100 * 1.15);
   drawAxes('ความสูง h(u) ลูกตุ้ม', 'ความเร็ว u (0–600 m/s)');
+  if (ropeL * 100 < maxHCm) {
+    const yL = h - pad.b - ((ropeL * 100) / maxHCm) * ph;
+    ctx.save();
+    ctx.strokeStyle = 'rgba(245, 158, 11, 0.78)';
+    ctx.setLineDash([4, 3]);
+    ctx.beginPath(); ctx.moveTo(pad.l, yL); ctx.lineTo(w - pad.r, yL); ctx.stroke();
+    ctx.restore();
+    ctx.fillStyle = isDark ? '#fbbf24' : '#b45309';
+    ctx.font = '600 8.5px Sarabun, sans-serif';
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'bottom';
+    ctx.fillText(`h = L (${(ropeL * 100).toFixed(0)} cm)`, w - pad.r - 2, yL - 1);
+  }
   ctx.strokeStyle = c.ep;
   ctx.lineWidth = 2;
   ctx.beginPath();

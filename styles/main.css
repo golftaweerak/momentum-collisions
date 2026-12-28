@@ -1,1 +1,7 @@
-/* Momentum & Collisions 3D Lab (v13) — Thin lab-specific layer over shared physics-lab-shell.css */
+/* Momentum & Collisions 3D Lab (v24) — Thin lab-specific layer over shared physics-lab-shell.css */
+
+@media (max-width: 1099px) {
+  #mcDockStatus {
+    max-width: min(195px, 46vw);
+  }
+}

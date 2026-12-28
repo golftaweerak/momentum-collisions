@@ -3,10 +3,10 @@
  * Zero DOM / Canvas dependencies. Zero Emoji. Zero Raw LaTeX/Markdown.
  */
 
-import { WALL_PRESETS, computeImpulseSummary } from './physics-impulse.js?v=23';
-import { solveCollision1D, solveExplosion1D } from './physics-collision1d.js?v=23';
-import { solveCollision2D, solveNewtonsCradle } from './physics-collision2d.js?v=23';
-import { solveBallisticPendulum } from './physics-ballistic.js?v=23';
+import { WALL_PRESETS, computeImpulseSummary } from './physics-impulse.js?v=24';
+import { solveCollision1D, solveExplosion1D } from './physics-collision1d.js?v=24';
+import { solveCollision2D, solveNewtonsCradle } from './physics-collision2d.js?v=24';
+import { solveBallisticPendulum } from './physics-ballistic.js?v=24';
 
 export const QUICK_SCENARIOS = [
   {
@@ -187,10 +187,13 @@ export function computeDynamicMechanismSummary(state) {
       bRatio: state.bRatio ?? 0.55,
       e: state.restitution2d ?? 1
     });
-    const tag = sol.isRightAngle ? 'มุมฉาก 90.0° พอดี!' : `มุมแยกตัว ${sol.sepAngleDeg.toFixed(1)}°`;
+    const isHeadOnStop = Math.abs(sol.bRatio) <= 0.03 && sol.speed1 <= 1e-4;
+    const tag = sol.isRightAngle
+      ? 'มุมฉาก 90.0° พอดี!'
+      : (isHeadOnStop ? 'ชนตรง (b = 0): v₁ = 0 ไม่นิยามมุมแยกตัว' : `มุมแยกตัว ${sol.sepAngleDeg.toFixed(1)}°`);
     return {
       titleTh: 'การชนแฉลบ 2 มิติ',
-      formulaTex: 'm_1=m_2,\\, e=1,\\, \\vec{u}_2=0 \\implies \\vec{v}_1 \\cdot \\vec{v}_2 = 0\\ (90^\\circ)',
+      formulaTex: 'm_1=m_2,\\, e=1,\\, \\vec{u}_2=0,\\, 0<b<2R \\implies \\vec{v}_1 \\cdot \\vec{v}_2 = 0\\ (90^\\circ)',
       bodyTex: `${tag} • $|v_1| = ${sol.speed1.toFixed(2)}$ m/s, $|v_2| = ${sol.speed2.toFixed(2)}$ m/s • $\\sum \\vec{p}$ คงที่`,
       bodyTh: `${tag} • |v1| = ${sol.speed1.toFixed(2)} m/s, |v2| = ${sol.speed2.toFixed(2)} m/s • Σp คงที่ทั้งแกน x และ z`
     };
@@ -227,9 +230,9 @@ export function computeDynamicMechanismSummary(state) {
     ropeLengthM: state.pendulumLenM ?? 1.5,
     g: state.g
   });
-  const warn = sol.exceedsHorizontal ? ' (เกิน 90° เชือกหย่อน)' : '';
+  const warn = sol.exceedsHorizontal ? ' • เชือกเริ่มหย่อน (h > L, θ > 90°)' : '';
   return {
-    titleTh: 'ลูกตุ้มขีปนศาสตร์ (2 ช่วง)',
+    titleTh: 'ลูกตุ้มขีปนศาสตร์ (ลูกตุ้มบัลลิสติก)',
     formulaTex: 'V = \\frac{m}{m+M}u,\\quad h = \\frac{V^2}{2g},\\quad u = \\frac{m+M}{m}\\sqrt{2gh}',
     bodyTex: `$V = ${sol.vAfterEmbed.toFixed(2)}$ m/s (เสีย $E_k$ ${sol.ekLossPct.toFixed(1)}%) • $h = ${(sol.maxHeightM * 100).toFixed(1)}$ cm${warn}`,
     bodyTh: `V หลังฝัง = ${sol.vAfterEmbed.toFixed(2)} m/s (เสีย Ek ${sol.ekLossPct.toFixed(1)}%) • ยกสูง h = ${(sol.maxHeightM * 100).toFixed(1)} cm${warn}`

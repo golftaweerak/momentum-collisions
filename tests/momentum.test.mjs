@@ -287,7 +287,7 @@ test('Hygiene: Zero Emoji, Night-Vision Policy, PMREMGenerator, matchMedia Split
     ? path.join(ROOT, 'share', 'sw-core.js')
     : path.resolve(ROOT, '..', '..', 'share', 'sw-core.js');
   const swCore = fs.readFileSync(swCorePath, 'utf8');
-  assert.match(sw, /CACHE_NAME\s*=\s*'momentum-collisions-v23'/);
+  assert.match(sw, /CACHE_NAME\s*=\s*'momentum-collisions-v24'/);
   assert.match(sw, /sw-core\.js/);
   assert.match(swCore, /physics-lab-core\.js/);
   assert.match(swCore, /tikz-diagram-core\.js/);
@@ -369,7 +369,7 @@ test('Golden UX v18: Glossary terms, Mission Solve Lock, Progressive Disclosure 
     const src = fs.readFileSync(f, 'utf8');
     const relImports = [...src.matchAll(/from\s+['"](\.\.?\/(?:core\/|render\/)?[a-z0-9\-]+\.js(?:\?v=\d+)?)['"]/gi)];
     for (const m of relImports) {
-      assert.ok(m[1].endsWith('?v=23'), `Split/stale import ${m[1]} in ${path.relative(ROOT, f)}`);
+      assert.ok(m[1].endsWith('?v=24'), `Split/stale import ${m[1]} in ${path.relative(ROOT, f)}`);
     }
   }
   // Zero pre-satisfied missions at initialState (0/8)
@@ -677,4 +677,77 @@ test('Fix-All Regressions: 8/8 subview quiz link round-trip & zero mc-quick-hint
   const appSrc = fs.readFileSync(path.join(ROOT, 'js', 'app.js'), 'utf8');
   assert.equal(/mc-quick-hint/.test(appSrc), false, 'momentum-collisions/js/app.js must use pl-quick-hint, not mc-quick-hint');
   assert.match(appSrc, /attachSharedLabControls/);
+});
+
+test('v24 Ship-Audit: 1D/2D restitution copy, reduced mass μ, b=0 & ballistic h>L/h>=2L edge cases, Fmax KPI', () => {
+  const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  const appSrc = fs.readFileSync(path.join(ROOT, 'js', 'app.js'), 'utf8');
+  const missionsSrc = fs.readFileSync(path.join(ROOT, 'js', 'core', 'missions.js'), 'utf8');
+
+  // 1) Separate 1D vs 2D restitution hints
+  assert.match(html, /id="slRestitution1d"[\s\S]{0,220}e = \(v<sub>2<\/sub> − v<sub>1<\/sub>\)\/\(u<sub>1<\/sub> − u<sub>2<\/sub>\)/);
+  assert.match(html, /id="slRestitution2d"[\s\S]{0,260}v<sub>2n<\/sub>[\s\S]{0,220}u<sub>1t<\/sub>/);
+  assert.match(appSrc, /v₂ₙ−v₁ₙ/);
+
+  // 2) Reduced mass μ clarified on ΔEloss chart and mission explanation
+  assert.match(html, /โดย μ = m<sub>1<\/sub>m<sub>2<\/sub>\/\(m<sub>1<\/sub> \+ m<sub>2<\/sub>\) คือมวลลดทอน/);
+  assert.match(missionsSrc, /มวลลดทอน/);
+
+  // 3) 2D 90° theorem condition 0 < b < 2R & b = 0 head-on zero NaN
+  assert.match(html, /0 &lt; b &lt; 2R/);
+  const headOn = solveCollision2D({ m1: 1, m2: 1, u1: 4.5, bRatio: 0, e: 1 });
+  for (const [k, v] of Object.entries(headOn)) {
+    if (typeof v === 'number') assert.ok(Number.isFinite(v), `headOn.${k} must be finite, got ${v}`);
+  }
+  assert.ok(headOn.speed1 < 1e-6, `Expected speed1 ≈ 0 at b=0, got ${headOn.speed1}`);
+  assert.equal(headOn.isRightAngle, false);
+  const headOnTl = evaluateCollision2DAt(1.2, { m1: 1, m2: 1, u1: 4.5, bRatio: 0, e: 1 });
+  for (const [k, v] of Object.entries(headOnTl)) {
+    if (typeof v === 'number') assert.ok(Number.isFinite(v), `headOnTl.${k} must be finite, got ${v}`);
+  }
+  const headOnMech = computeDynamicMechanismSummary({ activeMode: 'mode3', mode3SubView: '3A', m1_2d: 1, m2_2d: 1, u1_2d: 4.5, bRatio: 0, restitution2d: 1 });
+  assert.match(headOnMech.bodyTh, /ชนตรง \(b = 0\)/);
+
+  const recLabels = (state) => {
+    const labels = [];
+    const c = new Proxy(
+      { fillText(t) { labels.push(String(t)); }, strokeText() {}, measureText(t) { return { width: String(t || '').length * 6.5 }; } },
+      { get(t, p) { return p in t ? t[p] : () => {}; }, set(t, p, v) { t[p] = v; return true; } }
+    );
+    renderModeDiagram2D(c, { x: 0, y: 0, w: 640, h: 420 }, state, { isDark: false });
+    return labels;
+  };
+  const h2dLabels = recLabels({ activeMode: 'mode3', mode3SubView: '3A', m1_2d: 1, m2_2d: 1, u1_2d: 4.5, bRatio: 0, restitution2d: 1, simTime3A: 1.2 });
+  assert.equal(h2dLabels.some((s) => /NaN|Infinity/.test(s)), false, '2D b=0 diagram must emit zero NaN/Infinity');
+  assert.ok(h2dLabels.some((s) => s.includes('ไม่นิยามมุม')), '2D b=0 diagram must explain undefined separation angle');
+
+  // 4) Ballistic pendulum extreme speeds (h > L and h >= 2L) zero NaN & consistent soft-rope text
+  const balCases = [
+    { bulletMassKg: 0.08, blockMassKg: 0.5, bulletSpeedMs: 550, ropeLengthM: 0.8, expectOver: true },
+    { bulletMassKg: 0.2, blockMassKg: 0.5, bulletSpeedMs: 700, ropeLengthM: 0.6, expectOver: true }
+  ];
+  for (const bc of balCases) {
+    const sol = solveBallisticPendulum(bc);
+    assert.equal(sol.exceedsHorizontal, true);
+    if (bc.bulletSpeedMs >= 700) assert.equal(sol.overTheTop, true);
+    for (const [k, v] of Object.entries(sol)) {
+      if (typeof v === 'number') assert.ok(Number.isFinite(v), `ballistic.${k} must be finite, got ${v}`);
+    }
+    const tl = evaluateBallisticAt(0.8, bc);
+    for (const [k, v] of Object.entries(tl)) {
+      if (typeof v === 'number') assert.ok(Number.isFinite(v), `ballisticTl.${k} must be finite, got ${v}`);
+    }
+    const labels = recLabels({
+      activeMode: 'mode4', mode4SubView: '4A',
+      bulletMassG: bc.bulletMassKg * 1000, blockMassKg: bc.blockMassKg,
+      bulletSpeedMs: bc.bulletSpeedMs, pendulumLenM: bc.ropeLengthM, simTime4: 0.8
+    });
+    assert.equal(labels.some((s) => /NaN|Infinity/.test(s)), false, 'Ballistic extreme diagram must emit zero NaN/Infinity');
+    assert.ok(labels.join(' ').includes('เชือกเริ่มหย่อน'), 'Ballistic h>L diagram must show soft-rope status');
+  }
+
+  // 5) Mode 1 Fmax KPI & Mode 4 textbook synonym
+  assert.match(html, /id="mcDockStatus">Δt 0\.04 s • F<sub>max<\/sub> 862\.5 kN</);
+  assert.match(appSrc, /F<sub>max<\/sub> \$\{\(tl\.summary\.fMaxMag \/ 1000\)\.toFixed\(1\)\}/);
+  assert.match(html, /ลูกตุ้มขีปนศาสตร์ \(ลูกตุ้มบัลลิสติก \/ กระสุนฝังเป้าไม้\)/);
 });

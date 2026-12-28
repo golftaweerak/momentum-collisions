@@ -5,9 +5,9 @@
 
 import { drawCleanLabel, flushCleanLabels, getCleanLabelColors } from '../../share/canvas-labels.js?v=10';
 import { getTikzPalette, drawProjectedVectorSet } from '../../share/realworld/tikz-diagram-core.js?v=10';
-import { makeCanvasMathOpts } from '../core/math-render.js?v=23';
-import { evaluateBallisticAt } from '../core/physics-ballistic.js?v=23';
-import { renderBallisticPendulum3D } from './pbr-lab-engine.js?v=23';
+import { makeCanvasMathOpts } from '../core/math-render.js?v=24';
+import { evaluateBallisticAt } from '../core/physics-ballistic.js?v=24';
+import { renderBallisticPendulum3D } from './pbr-lab-engine.js?v=24';
 
 export function drawBallisticDiagnosticPanel(ctx, panelRect, sim, { isDark = true, pal = getCleanLabelColors(isDark), compact = false } = {}) {
   const sol = sim.solution;
@@ -142,7 +142,7 @@ export function renderMode4Ballistic(ctx, rect, state, cam, { isDark = true, hid
   }
 
   const stageBanner = sol.exceedsHorizontal
-    ? 'ความเร็วสูงเกินช่วงลูกตุ้ม (h > L): เชือกหย่อนเกิน 90° — เพิ่มมวล M หรือลด u'
+    ? 'เชือกเริ่มหย่อน (h > L, θ > 90°) — เพิ่มมวล M หรือลดความเร็ว u'
     : (sim.phase === 'flight'
       ? 'ก่อนชน: กระสุนพุ่งเข้าหาแท่งไม้'
       : (sim.phase === 'embed'

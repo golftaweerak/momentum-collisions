@@ -12,7 +12,7 @@
   <link rel="icon" type="image/svg+xml" href="./assets/icon.svg">
   <link rel="stylesheet" href="./share/aurora-shell.css?v=10">
   <link rel="stylesheet" href="./share/physics-lab-shell.css?v=10">
-  <link rel="stylesheet" href="./styles/main.css?v=23">
+  <link rel="stylesheet" href="./styles/main.css?v=24">
 </head>
 
 <body class="pl-stage-view">
@@ -289,7 +289,7 @@
                 <div class="pl-field">
                   <div class="pl-field-head"><label for="slRestitution2d">สัมประสิทธิ์การคืนตัว (<span data-latex="e">e</span>)</label><span class="pl-val" id="slRestitution2dVal">1.00</span></div>
                   <input type="range" id="slRestitution2d" min="0" max="1" step="0.05" value="1.0">
-                  <p class="pl-field-hint"><span data-latex="e = \frac{v_2 - v_1}{u_1 - u_2}">e = (v<sub>2</sub> − v<sub>1</sub>)/(u<sub>1</sub> − u<sub>2</sub>)</span> • 0 = ชนแล้วติดกันไป, 1 = ชนยืดหยุ่นสมบูรณ์</p>
+                  <p class="pl-field-hint"><span data-latex="e = \frac{v_{2n} - v_{1n}}{u_{1n} - u_{2n}}">e = (v<sub>2n</sub> − v<sub>1n</sub>)/(u<sub>1n</sub> − u<sub>2n</sub>)</span> (เฉพาะแนวเชื่อมศูนย์กลาง n̂) • เมื่อ e = 0 และ b &gt; 0 ลูกไม่ติดกัน (แยกเฉียงด้วยความเร็วแนวสัมผัส u<sub>1t</sub>)</p>
                 </div>
               </div>
             </details>
@@ -312,7 +312,7 @@
 
           <!-- Mode 4: Ballistic Pendulum -->
           <div class="gg-rpg-card pl-card pl-subview-group" data-param-subview="4" hidden>
-            <h3 class="pl-card-title">ลูกตุ้มขีปนศาสตร์ (2 ช่วง)</h3>
+            <h3 class="pl-card-title">ลูกตุ้มขีปนศาสตร์ (ลูกตุ้มบัลลิสติก / กระสุนฝังเป้าไม้)</h3>
             <div class="pl-field">
               <div class="pl-field-head"><label for="slBulletMass">มวลกระสุน (<span data-latex="m">m</span>)</label><span class="pl-val" id="slBulletMassVal">20 g</span></div>
               <input type="range" id="slBulletMass" min="5" max="80" step="5" value="20">
@@ -466,7 +466,7 @@
         <button type="button" class="pl-dock-btn" id="mcSpeedBtn" title="เปลี่ยนความเร็วภาพช้า">1×</button>
         <button type="button" class="pl-dock-btn" id="mcResetBtn">รีเซ็ต</button>
         <button type="button" class="pl-dock-btn pl-quick-toggle" id="mcQuickToggleBtn" aria-expanded="false" title="เปิดหรือปิดแถบปรับค่าด่วน">ปรับค่า</button>
-        <span class="pl-dock-status" id="mcDockStatus">Δt 0.04 s • F 862 kN</span>
+        <span class="pl-dock-status" id="mcDockStatus">Δt 0.04 s • F<sub>max</sub> 862.5 kN</span>
       </div>
     </div>
 
@@ -494,13 +494,13 @@
         <article class="pl-chart-card">
           <h2>พลังงานจลน์ที่สูญเสียกับสัมประสิทธิ์ e</h2>
           <div class="chart-formula" data-latex="\Delta E_{\mathrm{loss}} = \frac{1}{2}\mu (u_1 - u_2)^2 (1 - e^2)">ΔEloss = ½μ(u₁ − u₂)²(1 − e²)</div>
-          <p>ชนยืดหยุ่น (e = 1) เสีย 0% • ชนติดกัน (e = 0) เสียสูงสุด</p>
+          <p>โดย μ = m<sub>1</sub>m<sub>2</sub>/(m<sub>1</sub> + m<sub>2</sub>) คือมวลลดทอน • ชนยืดหยุ่น (e = 1) เสีย 0% • ชนติดกัน (e = 0) เสียสูงสุด</p>
           <canvas id="mcChartRestitution" class="pl-chart-canvas"></canvas>
         </article>
         <article class="pl-chart-card">
           <h2>มุมแยกตัวในการชน 2 มิติกับระยะเยื้องศูนย์</h2>
-          <div class="chart-formula" data-latex="m_1 = m_2,\; e = 1,\; \vec{u}_2 = 0 \implies \vec{v}_1 \cdot \vec{v}_2 = 0">m₁ = m₂, e = 1, u₂ = 0 ⇒ v₁·v₂ = 0</div>
-          <p>เมื่อ m₁ = m₂ และ e = 1 มุมแยกตัวจะคงที่ 90° เสมอ</p>
+          <div class="chart-formula" data-latex="m_1 = m_2,\; e = 1,\; \vec{u}_2 = 0,\; 0 < b < 2R \implies \vec{v}_1 \cdot \vec{v}_2 = 0">m₁ = m₂, e = 1, u₂ = 0, 0 &lt; b &lt; 2R ⇒ v₁·v₂ = 0</div>
+          <p>เมื่อ m<sub>1</sub> = m<sub>2</sub>, e = 1, u<sub>2</sub> = 0 และชนแฉลบ (0 &lt; b &lt; 2R) ⇒ มุมแยกตัวคงที่ 90° (กรณีชนตรง b = 0 ลูกที่ 1 หยุดนิ่ง ไม่นิยามมุมแยกตัว)</p>
           <canvas id="mcChartAngle2D" class="pl-chart-canvas"></canvas>
         </article>
         <article class="pl-chart-card">
@@ -563,14 +563,14 @@
     </div>
     <p><strong>1. แรงดลและการดล:</strong> <span data-latex="\Delta p = m(v - u) = \int_0^{\Delta t} F(t)\,dt">Δp = m(v − u) = ∫F dt</span> เมื่อเพิ่มระยะเวลายุบตัว <span data-latex="\Delta t">Δt</span> ยอดแรงดล <span data-latex="F_{\max} = 2F_{\mathrm{avg}}">Fmax = 2Favg</span> จะลดลงผกผัน ช่วยลดความเสี่ยงบาดเจ็บ</p>
     <p><strong>2. การชน 1 มิติ &amp; ระเบิดแยกส่วน:</strong> ในระบบปิด <span data-latex="\sum \vec{p}_i = \sum \vec{p}_f">Σpi = Σpf</span> คงที่เสมอ ส่วน <span data-latex="E_k">Ek</span> คงที่เฉพาะชนยืดหยุ่น (<span data-latex="e = 1">e = 1</span>) • ดีดตัวแยกส่วน <span data-latex="m_1 v_1 + m_2 v_2 = 0">m₁v₁ + m₂v₂ = 0</span></p>
-    <p><strong>3. การชน 2 มิติ &amp; เปลลูกตุ้มนิวตัน:</strong> เมื่อ <span data-latex="m_1 = m_2">m₁ = m₂</span> และ <span data-latex="e = 1">e = 1</span> แยกตั้งฉาก <span data-latex="90^\circ">90°</span> (<span data-latex="\vec{v}_1 \cdot \vec{v}_2 = 0">v₁·v₂ = 0</span>) ส่วนเปลนิวตันต้องอนุรักษ์ทั้ง <span data-latex="\sum p">Σp</span> และ <span data-latex="E_k">Ek</span> พร้อมกัน</p>
-    <p><strong>4. ลูกตุ้มขีปนศาสตร์:</strong> ช่วงที่ 1 ฝังตัว <span data-latex="V = \frac{m}{m+M}u">V = [m/(m+M)]u</span> (อนุรักษ์ <span data-latex="\sum p">Σp</span> แต่สูญเสีย <span data-latex="E_k">E<sub>k</sub></span> เป็นความร้อน เหลือ <span data-latex="E_{k,\text{หลังชน}} = \frac{m}{m+M}E_{k0}">E<sub>k,หลังชน</sub> = [m/(m+M)]E<sub>k0</sub></span>) • ช่วงที่ 2 แกว่งขึ้น อนุรักษ์พลังงานกล (<span data-latex="E_k \to E_p">E<sub>k</sub> → E<sub>p</sub></span> ได้ <span data-latex="h = \frac{V^2}{2g}">h = V²/(2g)</span>)</p>
-    <p><strong>5. สัมประสิทธิ์การคืนตัว (<span data-latex="e">e</span>):</strong> คืออัตราส่วนความเร็วแยกออกหลังชนต่อความเร็วเข้าหากันก่อนชน <span data-latex="e = \frac{v_2 - v_1}{u_1 - u_2}">e = (v₂ − v₁)/(u₁ − u₂)</span> (หรือ <span data-latex="e = |v|/|u|">e = |v|/|u|</span> เมื่อชนกำแพง) โดย <span data-latex="e = 1">e = 1</span> คือยืดหยุ่นสมบูรณ์ (ไม่เสีย <span data-latex="E_k">Ek</span>), <span data-latex="0 < e < 1">0 &lt; e &lt; 1</span> คือยืดหยุ่นบางส่วน, และ <span data-latex="e = 0">e = 0</span> คือชนติดกันไป</p>
+    <p><strong>3. การชน 2 มิติ &amp; เปลลูกตุ้มนิวตัน:</strong> เมื่อ <span data-latex="m_1 = m_2">m₁ = m₂</span>, <span data-latex="e = 1">e = 1</span>, <span data-latex="\vec{u}_2 = 0">u₂ = 0</span> และชนแฉลบ (<span data-latex="0 < b < 2R">0 &lt; b &lt; 2R</span>) แยกตั้งฉาก <span data-latex="90^\circ">90°</span> (<span data-latex="\vec{v}_1 \cdot \vec{v}_2 = 0">v₁·v₂ = 0</span>) ส่วนเปลนิวตันต้องอนุรักษ์ทั้ง <span data-latex="\sum p">Σp</span> และ <span data-latex="E_k">Ek</span> พร้อมกัน</p>
+    <p><strong>4. ลูกตุ้มขีปนศาสตร์ (ลูกตุ้มบัลลิสติก / กระสุนฝังเป้าไม้):</strong> ช่วงที่ 1 ฝังตัว <span data-latex="V = \frac{m}{m+M}u">V = [m/(m+M)]u</span> (อนุรักษ์ <span data-latex="\sum p">Σp</span> แต่สูญเสีย <span data-latex="E_k">E<sub>k</sub></span> เป็นความร้อน เหลือ <span data-latex="E_{k,\text{หลังชน}} = \frac{m}{m+M}E_{k0}">E<sub>k,หลังชน</sub> = [m/(m+M)]E<sub>k0</sub></span>) • ช่วงที่ 2 แกว่งขึ้น อนุรักษ์พลังงานกล (<span data-latex="E_k \to E_p">E<sub>k</sub> → E<sub>p</sub></span> ได้ <span data-latex="h = \frac{V^2}{2g}">h = V²/(2g)</span>)</p>
+    <p><strong>5. สัมประสิทธิ์การคืนตัว (<span data-latex="e">e</span>):</strong> คืออัตราส่วนความเร็วแยกออกหลังชนต่อความเร็วเข้าหากันก่อนชนในแนวตั้งฉากผิวสัมผัส <span data-latex="e = \frac{v_{2n} - v_{1n}}{u_{1n} - u_{2n}}">e = (v<sub>2n</sub> − v<sub>1n</sub>)/(u<sub>1n</sub> − u<sub>2n</sub>)</span> (สำหรับ 1 มิติ <span data-latex="e = \frac{v_2 - v_1}{u_1 - u_2}">e = (v<sub>2</sub> − v<sub>1</sub>)/(u<sub>1</sub> − u<sub>2</sub>)</span> และชนกำแพง <span data-latex="e = |v|/|u|">e = |v|/|u|</span>) โดย <span data-latex="e = 1">e = 1</span> คือยืดหยุ่นสมบูรณ์ (ไม่เสีย <span data-latex="E_k">E<sub>k</sub></span>), <span data-latex="0 < e < 1">0 &lt; e &lt; 1</span> คือยืดหยุ่นบางส่วน, และ <span data-latex="e = 0">e = 0</span> คือชนไม่ยืดหยุ่นสมบูรณ์ (1D ติดกันไป; 2D เมื่อ b ≠ 0 แยกเฉียงด้วย u<sub>1t</sub>)</p>
   </dialog>
 
   <script type="module">
     import { initAuroraSidebar, toggleColorMode } from './share/aurora-sidebar.js?v=10';
-    import { initMomentumCollisionsApp } from './js/app.js?v=23';
+    import { initMomentumCollisionsApp } from './js/app.js?v=24';
     initMomentumCollisionsApp({ initAuroraSidebar, toggleColorMode });
   </script>
   <div class="pl-term-popover" id="mcTermPopover" role="dialog" aria-modal="false" hidden>

@@ -5,9 +5,9 @@
 
 import { drawCleanLabel, flushCleanLabels, getCleanLabelColors } from '../../share/canvas-labels.js?v=10';
 import { getTikzPalette, drawProjectedVectorSet, drawTikzPlaneSymbol } from '../../share/realworld/tikz-diagram-core.js?v=10';
-import { makeCanvasMathOpts } from '../core/math-render.js?v=23';
-import { evaluateCollision2DAt, evaluateNewtonsCradleAt } from '../core/physics-collision2d.js?v=23';
-import { renderBilliard2DTable3D, renderNewtonsCradle3D } from './pbr-lab-engine.js?v=23';
+import { makeCanvasMathOpts } from '../core/math-render.js?v=24';
+import { evaluateCollision2DAt, evaluateNewtonsCradleAt } from '../core/physics-collision2d.js?v=24';
+import { renderBilliard2DTable3D, renderNewtonsCradle3D } from './pbr-lab-engine.js?v=24';
 
 let lastAimHandle = null;
 export function getLastBilliardAimHandle() {
@@ -105,7 +105,7 @@ export function renderMode3Collision2D(ctx, rect, state, cam, { isDark = true } 
       ctx,
       isNarrow
         ? `ง้าง ${sol.liftCount} ออก ${sol.outCount} • Ek ${sol.ekRatioPct.toFixed(0)}%`
-        : `ง้าง ${sol.liftCount} ลูก → ดีดออก ${sol.outCount} ลูก (v_out = ${(sol.vOut / sol.vImpact).toFixed(2)}v)   •   ΣEk หลังชน = ${sol.ekRatioPct.toFixed(0)}%`,
+        : `ง้าง ${sol.liftCount} ลูก → ดีดออก ${sol.outCount} ลูก (vout = ${(sol.vOut / sol.vImpact).toFixed(2)}v)   •   ΣEk หลังชน = ${sol.ekRatioPct.toFixed(0)}%`,
       rect.x + 14,
       rect.y + 18,
       rect,
@@ -162,12 +162,15 @@ export function renderMode3Collision2D(ctx, rect, state, cam, { isDark = true } 
     flushCleanLabels(ctx, q, labelBounds, { isDark, minGap: 6, dropSecondary: rect.w < 520, palette: pal });
   }
 
-  const angleNote = sol.isRightAngle ? 'มุมแยกตัว 90.0° (ตั้งฉากพอดี!)' : `มุมแยกตัว ${sol.sepAngleDeg.toFixed(1)}°`;
+  const isHeadOnStop = Math.abs(sol.bRatio) <= 0.03 && sol.speed1 <= 1e-4;
+  const angleNote = sol.isRightAngle
+    ? 'มุมแยกตัว 90.0° (ตั้งฉากพอดี!)'
+    : (isHeadOnStop ? 'ชนตรง (b = 0): v1 = 0 ไม่นิยามมุมแยกตัว' : `มุมแยกตัว ${sol.sepAngleDeg.toFixed(1)}°`);
   const isNarrow = rect.w < 430;
   drawCleanLabel(
     ctx,
     isNarrow
-      ? `${sol.isRightAngle ? '90.0°' : `${sol.sepAngleDeg.toFixed(1)}°`} • b=${sol.bRatio.toFixed(2)} • e=${sol.e.toFixed(2)}`
+      ? `${sol.isRightAngle ? '90.0°' : (isHeadOnStop ? 'v1=0' : `${sol.sepAngleDeg.toFixed(1)}°`)} • b=${sol.bRatio.toFixed(2)} • e=${sol.e.toFixed(2)}`
       : `${angleNote}   •   เยื้องศูนย์ b = ${sol.bRatio.toFixed(2)}×(2R)   •   u1 = ${sol.u1.toFixed(1)} m/s   •   e = ${sol.e.toFixed(2)}`,
     rect.x + 14,
     rect.y + 18,

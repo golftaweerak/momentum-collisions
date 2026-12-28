@@ -3,10 +3,10 @@
  * Zero DOM / Canvas dependencies. Zero Emoji. Zero Raw LaTeX/Markdown.
  */
 
-import { computeImpulseSummary } from './physics-impulse.js?v=23';
-import { solveCollision1D, solveExplosion1D } from './physics-collision1d.js?v=23';
-import { solveCollision2D, solveNewtonsCradle } from './physics-collision2d.js?v=23';
-import { solveBallisticPendulum } from './physics-ballistic.js?v=23';
+import { computeImpulseSummary } from './physics-impulse.js?v=24';
+import { solveCollision1D, solveExplosion1D } from './physics-collision1d.js?v=24';
+import { solveCollision2D, solveNewtonsCradle } from './physics-collision2d.js?v=24';
+import { solveBallisticPendulum } from './physics-ballistic.js?v=24';
 
 export const GLOSSARY_TERMS = {
   Impulse: {
@@ -30,7 +30,7 @@ export const GLOSSARY_TERMS = {
     body: 'ตำแหน่งเฉลี่ยถ่วงน้ำหนักตามมวลของระบบ หากไม่มีแรงภายนอกลัพธ์มากระทำ ความเร็วของศูนย์กลางมวล vCM จะคงที่เสมอแม้เกิดการชนหรือการระเบิดแยกส่วนภายในระบบ'
   },
   BallisticPendulum: {
-    title: 'ลูกตุ้มขีปนศาสตร์ (2 ช่วง)',
+    title: 'ลูกตุ้มขีปนศาสตร์ (ลูกตุ้มบัลลิสติก / กระสุนฝังเป้าไม้)',
     body: 'เครื่องมือวัดความเร็วกระสุน แบ่งเป็น 2 ช่วง: ช่วงฝังตัวอนุรักษ์โมเมนตัม V = [m/(m+M)]u (สูญเสีย Ek สูงมาก) และช่วงแกว่งขึ้นอนุรักษ์พลังงานกล h = V²/(2g)'
   }
 };
@@ -95,7 +95,7 @@ export const LAB_MISSIONS = [
     titleTh: '4. การชนไม่ยืดหยุ่นสมบูรณ์ (ติดกันไป)',
     goalTh: 'ปรับสัมประสิทธิ์การคืนตัว e = 0 จนรถสองคันวิ่งติดกันไปและสูญเสีย Ek อย่างน้อย 35%',
     hintTh: 'กดเลือกพรีเซ็ต ชนติดกันไป หรือเลื่อน e ลงเป็น 0.00',
-    solveExplanationTh: 'เมื่อ e = 0 วัตถุทั้งสองมีความเร็วหลังชนเท่ากัน v = (m₁u₁+m₂u₂)/(m₁+m₂) ทำให้สูญเสียพลังงานจลน์สูงสุด ΔEloss = ½μ(u₁−u₂)² เปลี่ยนเป็นความร้อนและการเสียรูป',
+    solveExplanationTh: 'เมื่อ e = 0 วัตถุทั้งสองมีความเร็วหลังชนเท่ากัน v = (m₁u₁+m₂u₂)/(m₁+m₂) ทำให้สูญเสียพลังงานจลน์สูงสุด ΔEloss = ½μ(u₁−u₂)² (โดย μ = m₁m₂/(m₁+m₂) คือมวลลดทอน) เปลี่ยนเป็นความร้อนและการเสียรูป',
     solvePatch: { activeMode: 'mode2', mode2SubView: '2A', m1: 3, m2: 2, u1: 5, u2: 0, restitution1d: 0.0 },
     evaluate(s) {
       const sol = solveCollision1D({ m1: s.m1, m2: s.m2, u1: s.u1, u2: s.u2, e: s.restitution1d });

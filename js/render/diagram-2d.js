@@ -25,12 +25,12 @@ import {
   drawTikzRightAngle,
   drawTikzPlaneSymbol
 } from '../../share/realworld/tikz-diagram-core.js?v=10';
-import { makeCanvasMathOpts } from '../core/math-render.js?v=23';
-import { WALL_PRESETS, evaluateImpulseTimeline } from '../core/physics-impulse.js?v=23';
-import { evaluateAirTrackAt, evaluateExplosionAt } from '../core/physics-collision1d.js?v=23';
-import { evaluateCollision2DAt, evaluateNewtonsCradleAt } from '../core/physics-collision2d.js?v=23';
-import { evaluateBallisticAt } from '../core/physics-ballistic.js?v=23';
-import { drawImpulseForceGraph } from './mode1-impulse.js?v=23';
+import { makeCanvasMathOpts } from '../core/math-render.js?v=24';
+import { WALL_PRESETS, evaluateImpulseTimeline } from '../core/physics-impulse.js?v=24';
+import { evaluateAirTrackAt, evaluateExplosionAt } from '../core/physics-collision1d.js?v=24';
+import { evaluateCollision2DAt, evaluateNewtonsCradleAt } from '../core/physics-collision2d.js?v=24';
+import { evaluateBallisticAt } from '../core/physics-ballistic.js?v=24';
+import { drawImpulseForceGraph } from './mode1-impulse.js?v=24';
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
@@ -572,7 +572,9 @@ function drawDiagramMode3A(ctx, rect, state, tp, lPal, { compact = false, hideHe
   }
 
   if (!hideHeader) {
-    pushLabel(q, `${sol.isRightAngle ? 'มุมฉาก 90.0°' : `มุม ${sol.sepAngleDeg.toFixed(1)}°`} • b/(2R) = ${sol.bRatio.toFixed(2)} • e = ${sol.e.toFixed(2)}`,
+    const isHeadOnStop = Math.abs(sol.bRatio) <= 0.03 && sol.speed1 <= 1e-4;
+    const hdrAngle = sol.isRightAngle ? 'มุมฉาก 90.0°' : (isHeadOnStop ? 'ชนตรง (v1 = 0 ไม่นิยามมุม)' : `มุม ${sol.sepAngleDeg.toFixed(1)}°`);
+    pushLabel(q, `${hdrAngle} • b/(2R) = ${sol.bRatio.toFixed(2)} • e = ${sol.e.toFixed(2)}`,
       rect.x + 14, rect.y + 18, { tp, lPal, align: 'left', color: sol.isRightAngle ? tp.angle : tp.ink, fontSize: compact ? 10.5 : 11.5, priority: 1 });
   }
 
@@ -799,7 +801,7 @@ function drawDiagramMode4(ctx, rect, state, tp, lPal, { compact = false, hideHea
 
   if (!hideHeader) {
     const note = sol.exceedsHorizontal
-      ? 'h > L (เชือกหย่อนเกิน 90°)'
+      ? 'เชือกเริ่มหย่อน (h > L, θ > 90°)'
       : `hmax = ${(sol.maxHeightM * 100).toFixed(1)} cm • V = ${sol.vAfterEmbed.toFixed(2)} m/s`;
     pushLabel(q, note, rect.x + 14, rect.y + 18, { tp, lPal, align: 'left', color: sol.exceedsHorizontal ? tp.ek : tp.ink, fontSize: compact ? 10.5 : 11.5, priority: 1 });
   }

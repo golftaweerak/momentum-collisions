@@ -4,11 +4,11 @@
  * auto-scaled small-loss ΔEk curve, and live current-state marker dots.
  */
 
-import { WALL_PRESETS, evaluateImpulseTimeline, sampleForceCurve } from '../core/physics-impulse.js?v=23';
-import { solveCollision1D } from '../core/physics-collision1d.js?v=23';
-import { solveCollision2D } from '../core/physics-collision2d.js?v=23';
-import { solveBallisticPendulum } from '../core/physics-ballistic.js?v=23';
-import { renderConservationBarsOnCanvas } from './mini-chart.js?v=23';
+import { WALL_PRESETS, evaluateImpulseTimeline, sampleForceCurve } from '../core/physics-impulse.js?v=24';
+import { solveCollision1D } from '../core/physics-collision1d.js?v=24';
+import { solveCollision2D } from '../core/physics-collision2d.js?v=24';
+import { solveBallisticPendulum } from '../core/physics-ballistic.js?v=24';
+import { renderConservationBarsOnCanvas } from './mini-chart.js?v=24';
 
 function prepCanvas(canvas) {
   if (!canvas) return null;
@@ -211,13 +211,31 @@ function renderAngle2DChart(state, isDark) {
   }
   ctx.stroke();
 
-  // Live current-state marker dot
+  // Live current-state marker dot (special hollow dot at b=0 when v₁=0)
   const curBR = Math.abs(state.bRatio ?? 0.55);
-  const curSol = solveCollision2D({ m1: state.m1_2d ?? 1, m2: state.m2_2d ?? 1, u1: state.u1_2d ?? 4.5, bRatio: Math.max(0.04, curBR), e: state.restitution2d ?? 1 });
-  ctx.fillStyle = '#f97316';
-  ctx.beginPath();
-  ctx.arc(pad.l + Math.min(1, curBR / 0.96) * pw, h - pad.b - (Math.min(maxAng, curSol.sepAngleDeg) / maxAng) * ph, 5, 0, Math.PI * 2);
-  ctx.fill();
+  const curSol = solveCollision2D({ m1: state.m1_2d ?? 1, m2: state.m2_2d ?? 1, u1: state.u1_2d ?? 4.5, bRatio: curBR, e: state.restitution2d ?? 1 });
+  const isHeadOnStop = curBR <= 0.03 && curSol.speed1 <= 1e-4;
+  if (isHeadOnStop) {
+    ctx.save();
+    ctx.strokeStyle = '#f97316';
+    ctx.lineWidth = 2;
+    ctx.fillStyle = isDark ? '#0f172a' : '#ffffff';
+    ctx.beginPath();
+    ctx.arc(pad.l, h - pad.b, 5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = isDark ? '#fbbf24' : '#b45309';
+    ctx.font = '600 9.5px Sarabun, sans-serif';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'bottom';
+    ctx.fillText('b = 0: v₁ = 0 (ไม่นิยามมุม)', pad.l + 8, h - pad.b - 6);
+    ctx.restore();
+  } else {
+    ctx.fillStyle = '#f97316';
+    ctx.beginPath();
+    ctx.arc(pad.l + Math.min(1, curBR / 0.96) * pw, h - pad.b - (Math.min(maxAng, curSol.sepAngleDeg) / maxAng) * ph, 5, 0, Math.PI * 2);
+    ctx.fill();
+  }
 }
 
 function renderBallisticChart(state, isDark) {
@@ -254,7 +272,7 @@ function renderBallisticChart(state, isDark) {
     ctx.font = '600 9.5px Sarabun, sans-serif';
     ctx.textAlign = 'right';
     ctx.textBaseline = 'bottom';
-    ctx.fillText(`h = L (${(ropeL * 100).toFixed(0)} cm)`, w - pad.r - 4, yL - 2);
+    ctx.fillText(w < 320 ? 'h = L (เชือกเริ่มหย่อน)' : `h = L (${(ropeL * 100).toFixed(0)} cm • เชือกเริ่มหย่อน)`, w - pad.r - 4, yL - 2);
   }
 
   ctx.strokeStyle = '#10b981';
@@ -283,9 +301,11 @@ function renderBallisticChart(state, isDark) {
     ropeLengthM: ropeL,
     g: state.g
   });
+  const dotX = Math.max(pad.l, Math.min(pad.l + pw, pad.l + (curU / 600) * pw));
+  const dotY = Math.max(pad.t, Math.min(h - pad.b, h - pad.b - ((curSol.maxHeightM * 100) / maxHCm) * ph));
   ctx.fillStyle = '#f97316';
   ctx.beginPath();
-  ctx.arc(pad.l + (curU / 600) * pw, h - pad.b - ((curSol.maxHeightM * 100) / maxHCm) * ph, 5, 0, Math.PI * 2);
+  ctx.arc(dotX, dotY, 5, 0, Math.PI * 2);
   ctx.fill();
 }
 

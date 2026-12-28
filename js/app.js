@@ -5,26 +5,26 @@
  * Mode 3A aim-line drag, 8 Missions, 10 Scenarios, Split 50:50 & Offline PWA.
  */
 
-import { WALL_PRESETS, computeImpulseSummary, evaluateImpulseTimeline } from './core/physics-impulse.js?v=23';
-import { PRESETS_1D, solveCollision1D, evaluateAirTrackAt, solveExplosion1D } from './core/physics-collision1d.js?v=23';
-import { solveCollision2D, evaluateCollision2DAt, solveNewtonsCradle } from './core/physics-collision2d.js?v=23';
-import { solveBallisticPendulum, evaluateBallisticAt } from './core/physics-ballistic.js?v=23';
-import { QUICK_SCENARIOS, getActiveParamSubview, computeDynamicMechanismSummary, MC_BRIDGE_SCHEMA } from './core/scenarios.js?v=23';
-import { LAB_MISSIONS, GLOSSARY_TERMS, canUnlockMissionSolve, evaluateMission } from './core/missions.js?v=23';
-import { renderOfflineStaticMath, renderOfflineMixedHtml, renderOfflineTexToHtml } from './core/math-render.js?v=23';
+import { WALL_PRESETS, computeImpulseSummary, evaluateImpulseTimeline } from './core/physics-impulse.js?v=24';
+import { PRESETS_1D, solveCollision1D, evaluateAirTrackAt, solveExplosion1D } from './core/physics-collision1d.js?v=24';
+import { solveCollision2D, evaluateCollision2DAt, solveNewtonsCradle } from './core/physics-collision2d.js?v=24';
+import { solveBallisticPendulum, evaluateBallisticAt } from './core/physics-ballistic.js?v=24';
+import { QUICK_SCENARIOS, getActiveParamSubview, computeDynamicMechanismSummary, MC_BRIDGE_SCHEMA } from './core/scenarios.js?v=24';
+import { LAB_MISSIONS, GLOSSARY_TERMS, canUnlockMissionSolve, evaluateMission } from './core/missions.js?v=24';
+import { renderOfflineStaticMath, renderOfflineMixedHtml, renderOfflineTexToHtml } from './core/math-render.js?v=24';
 import { drawStaticBackdrop, getDefaultPhysicsLayers } from '../share/realworld/physics-lab-core.js?v=10';
 import { G_DEFAULT } from '../share/realworld/physics-solvers.js?v=10';
 import { parseSimBridgeParams } from '../share/sim-bridge.js?v=10';
 import { attachSharedLabControls, initPhysicsGoldenUx } from '../share/physics-lab-shell.js?v=10';
 import { applyExternalThemeSync } from '../share/aurora-sidebar.js?v=10';
-import { renderMode1Impulse, getLastImpulseScrubberRect, drawImpulseForceGraph } from './render/mode1-impulse.js?v=23';
-import { renderMode2Collision1D } from './render/mode2-collision1d.js?v=23';
-import { renderMode3Collision2D, getLastBilliardAimHandle } from './render/mode3-collision2d.js?v=23';
-import { renderMode4Ballistic, drawBallisticDiagnosticPanel } from './render/mode4-ballistic.js?v=23';
-import { renderModeDiagram2D, getLastDiagramAimHandle } from './render/diagram-2d.js?v=23';
-import { renderLiveCharts } from './render/charts.js?v=23';
-import { renderMiniChart } from './render/mini-chart.js?v=23';
-import { disposeMomentumLab3D } from './render/pbr-lab-engine.js?v=23';
+import { renderMode1Impulse, getLastImpulseScrubberRect, drawImpulseForceGraph } from './render/mode1-impulse.js?v=24';
+import { renderMode2Collision1D } from './render/mode2-collision1d.js?v=24';
+import { renderMode3Collision2D, getLastBilliardAimHandle } from './render/mode3-collision2d.js?v=24';
+import { renderMode4Ballistic, drawBallisticDiagnosticPanel } from './render/mode4-ballistic.js?v=24';
+import { renderModeDiagram2D, getLastDiagramAimHandle } from './render/diagram-2d.js?v=24';
+import { renderLiveCharts } from './render/charts.js?v=24';
+import { renderMiniChart } from './render/mini-chart.js?v=24';
+import { disposeMomentumLab3D } from './render/pbr-lab-engine.js?v=24';
 import { drawCleanLabel, getCleanLabelColors } from '../share/canvas-labels.js?v=10';
 
 const TIP_KEY = 'mc_tip_dismissed_v1';
@@ -553,9 +553,12 @@ export function initMomentumCollisionsApp({ initAuroraSidebar, toggleColorMode }
     if (chartsParamWrap) chartsParamWrap.hidden = !isCharts;
     const sv = isCharts ? chartsParamGroup : getActiveParamSubview(state);
     document.querySelectorAll('[data-chart-param]').forEach((b) => {
-      b.classList.toggle('is-active', b.getAttribute('data-chart-param') === chartsParamGroup);
+      const act = b.getAttribute('data-chart-param') === chartsParamGroup;
+      b.classList.toggle('is-active', act);
+      b.setAttribute('aria-pressed', String(act));
     });
-    const focusId = chartsParamGroup === '2' ? 'mcChartRestitution'
+    const isChartsMode2 = chartsParamGroup === '2A' || chartsParamGroup === '2B' || chartsParamGroup === '2';
+    const focusId = isChartsMode2 ? 'mcChartRestitution'
       : (chartsParamGroup === '3A' || chartsParamGroup === '3B') ? 'mcChartAngle2D'
         : chartsParamGroup === '4' ? 'mcChartBallistic' : 'mcChartImpulse';
     document.querySelectorAll('#panelCharts .pl-chart-card').forEach((card) => {
@@ -698,7 +701,7 @@ export function initMomentumCollisionsApp({ initAuroraSidebar, toggleColorMode }
         `</div>` +
         slider('bRatio', 'เยื้องศูนย์ b', -0.92, 0.92, 0.02, state.bRatio, (v) => Number(v).toFixed(2)) +
         slider('restitution2d', 'คืนตัว e', 0, 1, 0.05, state.restitution2d, (v) => Number(v).toFixed(2)) +
-        `<p class="pl-quick-hint">e = (v₂−v₁)/(u₁−u₂) : 1 ยืดหยุ่นสมบูรณ์ (มุมฉาก 90°)</p>` +
+        `<p class="pl-quick-hint">e = (v₂ₙ−v₁ₙ)/(u₁ₙ−u₂ₙ) เฉพาะแนว n̂ • เมื่อ e=0, b&gt;0 ลูกแยกเฉียงไม่ติดกัน</p>` +
         slider('u1_2d', 'ความเร็ว u₁', 1.5, 8.0, 0.5, state.u1_2d, (v) => `${Number(v).toFixed(1)} m/s`);
     } else if (sv === '3B') {
       html = `<div class="pl-quick-row">` +
@@ -799,8 +802,8 @@ export function initMomentumCollisionsApp({ initAuroraSidebar, toggleColorMode }
       const sv = getActiveParamSubview(state);
       if (sv === '1A' || sv === '1B') {
         const tl = evaluateImpulseTimeline(state.impulseProgress ?? 0, { wallType: state.wallType, massKg: state.massKg, uMs: state.uMs, restitution: state.restitution, deltaTSec: state.deltaTSec, g: state.g });
-        const fShow = tl.phase === 'impact' ? `F(t) ${(tl.forceMag / 1000).toFixed(0)}` : `Fmax ${(tl.summary.fMaxMag / 1000).toFixed(0)}`;
-        dockStatus.textContent = `Δt ${tl.summary.deltaTSec.toFixed(2)} s • ${fShow} kN`;
+        const fShow = tl.phase === 'impact' ? `F(t) ${(tl.forceMag / 1000).toFixed(1)}` : `F<sub>max</sub> ${(tl.summary.fMaxMag / 1000).toFixed(1)}`;
+        dockStatus.innerHTML = `Δt ${tl.summary.deltaTSec.toFixed(2)} s • ${fShow} kN`;
       } else if (sv === '2A') {
         const s = solveCollision1D({ m1: state.m1, m2: state.m2, u1: state.u1, u2: state.u2, e: state.restitution1d });
         dockStatus.textContent = `e ${s.e.toFixed(2)} • Ek ${s.ekRetainedPct.toFixed(0)}%`;
@@ -809,13 +812,18 @@ export function initMomentumCollisionsApp({ initAuroraSidebar, toggleColorMode }
         dockStatus.textContent = `Σp 0.00 • |v1/v2| ${s.speedRatio.toFixed(1)}×`;
       } else if (sv === '3A') {
         const s = solveCollision2D({ m1: state.m1_2d, m2: state.m2_2d, u1: state.u1_2d, bRatio: state.bRatio, e: state.restitution2d });
-        dockStatus.textContent = `มุม ${s.sepAngleDeg.toFixed(1)}° • b ${s.bRatio.toFixed(2)}`;
+        const isHeadOnStop = Math.abs(s.bRatio) <= 0.03 && s.speed1 <= 1e-4;
+        dockStatus.textContent = isHeadOnStop
+          ? `ชนตรง (v₁=0) • b ${s.bRatio.toFixed(2)}`
+          : `มุม ${s.sepAngleDeg.toFixed(1)}° • b ${s.bRatio.toFixed(2)}`;
       } else if (sv === '3B') {
         const s = solveNewtonsCradle({ liftCount: state.cradleLift, mode: state.cradleMode, g: state.g });
         dockStatus.textContent = `ออก ${s.outCount} ลูก • Ek ${s.ekRatioPct.toFixed(0)}%`;
       } else {
         const s = solveBallisticPendulum({ bulletMassKg: state.bulletMassG / 1000, blockMassKg: state.blockMassKg, bulletSpeedMs: state.bulletSpeedMs, ropeLengthM: state.pendulumLenM, g: state.g });
-        dockStatus.textContent = `h ${(s.maxHeightM * 100).toFixed(1)} cm • V ${s.vAfterEmbed.toFixed(2)} m/s`;
+        dockStatus.textContent = s.exceedsHorizontal
+          ? `เชือกเริ่มหย่อน (h > L) • V ${s.vAfterEmbed.toFixed(2)} m/s`
+          : `h ${(s.maxHeightM * 100).toFixed(1)} cm • V ${s.vAfterEmbed.toFixed(2)} m/s`;
       }
     }
 
@@ -992,7 +1000,7 @@ export function initMomentumCollisionsApp({ initAuroraSidebar, toggleColorMode }
     const dt = rawDt * SPEEDS[state.speedIdx];
 
     const stepMode = state.activeMode === 'charts'
-      ? (chartsParamGroup === '2' ? 'mode2' : (chartsParamGroup === '3A' || chartsParamGroup === '3B') ? 'mode3' : chartsParamGroup === '4' ? 'mode4' : 'mode1')
+      ? ((chartsParamGroup === '2A' || chartsParamGroup === '2B' || chartsParamGroup === '2') ? 'mode2' : (chartsParamGroup === '3A' || chartsParamGroup === '3B') ? 'mode3' : chartsParamGroup === '4' ? 'mode4' : 'mode1')
       : state.activeMode;
 
     if (stepMode === 'mode1') {
