@@ -3,10 +3,10 @@
  * Zero DOM / Canvas dependencies. Zero Emoji. Zero Raw LaTeX/Markdown.
  */
 
-import { WALL_PRESETS, computeImpulseSummary } from './physics-impulse.js?v=21';
-import { solveCollision1D, solveExplosion1D } from './physics-collision1d.js?v=21';
-import { solveCollision2D, solveNewtonsCradle } from './physics-collision2d.js?v=21';
-import { solveBallisticPendulum } from './physics-ballistic.js?v=21';
+import { WALL_PRESETS, computeImpulseSummary } from './physics-impulse.js?v=22';
+import { solveCollision1D, solveExplosion1D } from './physics-collision1d.js?v=22';
+import { solveCollision2D, solveNewtonsCradle } from './physics-collision2d.js?v=22';
+import { solveBallisticPendulum } from './physics-ballistic.js?v=22';
 
 export const QUICK_SCENARIOS = [
   {
@@ -174,8 +174,8 @@ export function computeDynamicMechanismSummary(state) {
     return {
       titleTh: 'การดีดตัวแยกส่วน (1D)',
       formulaTex: 'm_1 v_1 + m_2 v_2 = 0 \\implies \\frac{|v_1|}{|v_2|} = \\frac{m_2}{m_1}',
-      bodyTex: `$v_1 = ${sol.v1.toFixed(2)}$ m/s, $v_2 = +${sol.v2.toFixed(2)}$ m/s • $p_1 + p_2 = ${sol.pTotal.toFixed(2)}$ kg·m/s`,
-      bodyTh: `v1 = ${sol.v1.toFixed(2)} m/s, v2 = +${sol.v2.toFixed(2)} m/s • p1 + p2 = ${sol.pTotal.toFixed(2)} kg·m/s (สมดุลเป็นศูนย์)`
+      bodyTex: `$v_1 = ${sol.v1.toFixed(2)}$ m/s, $v_2 = +${sol.v2.toFixed(2)}$ m/s • $\\sum p = ${sol.pTotal.toFixed(2)}$ kg·m/s (พลังงานสปริงเปลี่ยนเป็น $\\sum E_k$ เพิ่มขึ้น)`,
+      bodyTh: `v1 = ${sol.v1.toFixed(2)} m/s, v2 = +${sol.v2.toFixed(2)} m/s • Σp = ${sol.pTotal.toFixed(2)} kg·m/s คงตัว (พลังงานสปริงเปลี่ยนเป็น ΣEk เพิ่มขึ้น)`
     };
   }
 

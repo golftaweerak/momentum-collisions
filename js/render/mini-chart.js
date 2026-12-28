@@ -12,10 +12,10 @@
  *        - Mode 4: h(u) parabola + current dot + h = L slack limit
  */
 
-import { WALL_PRESETS, evaluateImpulseTimeline, sampleForceCurve } from '../core/physics-impulse.js?v=21';
-import { solveCollision1D, evaluateAirTrackAt, evaluateExplosionAt } from '../core/physics-collision1d.js?v=21';
-import { solveCollision2D, evaluateCollision2DAt, solveNewtonsCradle } from '../core/physics-collision2d.js?v=21';
-import { solveBallisticPendulum, evaluateBallisticAt } from '../core/physics-ballistic.js?v=21';
+import { WALL_PRESETS, evaluateImpulseTimeline, sampleForceCurve } from '../core/physics-impulse.js?v=22';
+import { solveCollision1D, evaluateAirTrackAt, evaluateExplosionAt } from '../core/physics-collision1d.js?v=22';
+import { solveCollision2D, evaluateCollision2DAt, solveNewtonsCradle } from '../core/physics-collision2d.js?v=22';
+import { solveBallisticPendulum, evaluateBallisticAt } from '../core/physics-ballistic.js?v=22';
 
 function prepCanvas(canvas) {
   if (!canvas) return null;
@@ -67,7 +67,7 @@ function computeConservationSnapshot(state) {
     const pRef = Math.max(1e-6, sum.massKg * sum.uMs);
     const eRef = Math.max(1e-6, sum.ekBefore);
     return {
-      title: 'อนุรักษ์สด: แรงดลชนกำแพง',
+      title: 'ระบบเปิด: แรงดลกำแพง (Σp เปลี่ยน)',
       bipolarP: true,
       pFrac: sim.momentum / pRef,
       pText: `${(sim.momentum / 1000).toFixed(1)} kN·s`,
@@ -90,7 +90,7 @@ function computeConservationSnapshot(state) {
     const eRef = Math.max(1e-6, sim.solution.springEnergyJ);
     const pMax = Math.max(1e-6, Math.abs(sim.solution.p1));
     return {
-      title: 'อนุรักษ์สด: ดีดตัวแยกส่วน 1D',
+      title: 'แยกส่วน 1D: Σp = 0 • Esp → Ek',
       bipolarP: true,
       pFrac: (sim.p1 + sim.p2) / pMax,
       pLeftFrac: sim.p1 / pMax,
@@ -103,7 +103,7 @@ function computeConservationSnapshot(state) {
       lossFrac: 0,
       lossText: '0%',
       scaleMax: 1.0,
-      note: 'p1 ซ้าย + p2 ขวา = 0 ตลอดเวลา'
+      note: 'Σp = 0 คงตัว • พลังงานสปริงเปลี่ยนเป็น Ek เพิ่มขึ้น'
     };
   }
 
@@ -198,8 +198,14 @@ function computeConservationSnapshot(state) {
   const pRef = Math.max(1e-6, sol.pInitial);
   const eRef = Math.max(1e-6, sol.ekBefore);
   const heatFrac = sim.heatJ / eRef;
+  const bTitle = sim.phase === 'flight'
+    ? 'ลูกตุ้มขีปนศาสตร์: ก่อนชน'
+    : (sim.phase === 'embed' ? 'ช่วง 1 ฝังตัว: อนุรักษ์ Σp • เสีย Ek → Q' : 'ช่วง 2 แกว่งขึ้น: อนุรักษ์พลังงานกล');
+  const bNote = sim.phase === 'flight'
+    ? 'ก่อนชน: พลังงานจลน์ทั้งหมดอยู่ที่กระสุน (ยังไม่เสีย Q)'
+    : (sim.phase === 'embed' ? 'อนุรักษ์ Σp เท่านั้น • Ek หลังชน = [m/(m+M)]Ek0' : 'ช่วงแกว่ง: Ek → Ep (อนุรักษ์พลังงานกล • Σp ไม่คงตัว)');
   return {
-    title: 'อนุรักษ์สด: ลูกตุ้มขีปนศาสตร์',
+    title: bTitle,
     bipolarP: true,
     pFrac: sim.pNow / pRef,
     pText: `${sim.pNow >= 0 ? '+' : ''}${sim.pNow.toFixed(2)}`,
@@ -210,7 +216,7 @@ function computeConservationSnapshot(state) {
     lossFrac: heatFrac,
     lossText: `${(heatFrac * 100).toFixed(1)}%`,
     scaleMax: 1.0,
-    note: sim.phase === 'flight' ? 'ก่อนชน: ยังไม่สูญเสียความร้อน' : 'ฝังตัวเสีย Ek เป็นความร้อน Q'
+    note: bNote
   };
 }
 
