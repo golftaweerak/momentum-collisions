@@ -4,11 +4,11 @@
  * auto-scaled small-loss ΔEk curve, and live current-state marker dots.
  */
 
-import { WALL_PRESETS, evaluateImpulseTimeline, sampleForceCurve } from '../core/physics-impulse.js?v=16';
-import { solveCollision1D } from '../core/physics-collision1d.js?v=16';
-import { solveCollision2D } from '../core/physics-collision2d.js?v=16';
-import { solveBallisticPendulum } from '../core/physics-ballistic.js?v=16';
-import { renderConservationBarsOnCanvas } from './mini-chart.js?v=16';
+import { WALL_PRESETS, evaluateImpulseTimeline, sampleForceCurve } from '../core/physics-impulse.js?v=20';
+import { solveCollision1D } from '../core/physics-collision1d.js?v=20';
+import { solveCollision2D } from '../core/physics-collision2d.js?v=20';
+import { solveBallisticPendulum } from '../core/physics-ballistic.js?v=20';
+import { renderConservationBarsOnCanvas } from './mini-chart.js?v=20';
 
 function prepCanvas(canvas) {
   if (!canvas) return null;
@@ -300,7 +300,11 @@ function renderConservationChart(state, isDark) {
 }
 
 export function renderLiveCharts(state, isDark = true) {
-  renderConservationChart(state, isDark);
+  const effMode = state.activeMode === 'charts'
+    ? (state.chartsParamGroup === '2' ? 'mode2' : state.chartsParamGroup === '3A' || state.chartsParamGroup === '3B' ? 'mode3' : state.chartsParamGroup === '4' ? 'mode4' : 'mode1')
+    : state.activeMode;
+  const effState = { ...state, activeMode: effMode, mode3SubView: state.chartsParamGroup === '3B' ? '3B' : state.mode3SubView };
+  renderConservationChart(effState, isDark);
   renderImpulseChart(state, isDark);
   renderRestitutionChart(state, isDark);
   renderAngle2DChart(state, isDark);

@@ -29,7 +29,7 @@ import {
   evaluateBallisticAt
 } from '../js/core/physics-ballistic.js';
 import { QUICK_SCENARIOS, computeDynamicMechanismSummary, MC_BRIDGE_SCHEMA } from '../js/core/scenarios.js';
-import { LAB_MISSIONS, evaluateMission } from '../js/core/missions.js';
+import { LAB_MISSIONS, GLOSSARY_TERMS, canUnlockMissionSolve, evaluateMission } from '../js/core/missions.js';
 import { tokenizeCanvasMath, renderOfflineTexToHtml, renderOfflineMixedHtml } from '../js/core/math-render.js';
 import { renderMode1Impulse } from '../js/render/mode1-impulse.js';
 import { renderMode2Collision1D } from '../js/render/mode2-collision1d.js';
@@ -287,7 +287,7 @@ test('Hygiene: Zero Emoji, Night-Vision Policy, PMREMGenerator, matchMedia Split
     ? path.join(ROOT, 'share', 'sw-core.js')
     : path.resolve(ROOT, '..', '..', 'share', 'sw-core.js');
   const swCore = fs.readFileSync(swCorePath, 'utf8');
-  assert.match(sw, /CACHE_NAME\s*=\s*'momentum-collisions-v16'/);
+  assert.match(sw, /CACHE_NAME\s*=\s*'momentum-collisions-v20'/);
   assert.match(sw, /sw-core\.js/);
   assert.match(swCore, /physics-lab-core\.js/);
   assert.match(swCore, /tikz-diagram-core\.js/);
@@ -339,6 +339,51 @@ test('Offline-First Math: zero external CDN links, stacked fractions, radicals &
   const sc = computeDynamicMechanismSummary({ activeMode: 'mode1', mode1SubView: '1B' });
   assert.ok(sc.formulaTex && sc.formulaTex.length > 5);
   assert.ok(sc.bodyTex && sc.bodyTex.includes('$'));
+});
+
+test('Golden UX v18: Glossary terms, Mission Solve Lock, Progressive Disclosure & Mobile Sheet anchors', () => {
+  const keys = Object.keys(GLOSSARY_TERMS);
+  assert.ok(keys.length >= 6, `Expected >= 6 glossary terms, got ${keys.length}`);
+  const bannedRe = /สสวท|สอวน|\bIPST\b|\bPOSN\b|\bIPhO\b|ว30162/i;
+  for (const k of keys) {
+    assert.ok(GLOSSARY_TERMS[k].title && GLOSSARY_TERMS[k].body.length > 20);
+    assert.equal(bannedRe.test(GLOSSARY_TERMS[k].body), false, `Banned acronym in glossary ${k}`);
+  }
+  assert.equal(canUnlockMissionSolve({ attempts: 0, hintViewed: false }), false);
+  assert.equal(canUnlockMissionSolve({ attempts: 1, hintViewed: false }), true);
+  assert.equal(canUnlockMissionSolve({ attempts: 0, hintViewed: true }), true);
+  for (const m of LAB_MISSIONS) {
+    assert.ok(m.solveExplanationTh && m.solveExplanationTh.length > 20, `Missing solveExplanationTh on ${m.id}`);
+    assert.equal(bannedRe.test(m.solveExplanationTh), false, `Banned acronym in ${m.id}`);
+  }
+  const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  for (const token of ['chkShowAllParams', 'pl-advanced-details', 'mcTermPopover', 'mcChartsSheetBtn', 'mcMissionProgress', 'mcMissionHudExplain', 'เฉลยตั้งค่า', 'ขั้นตอนย่อย']) {
+    assert.ok(html.includes(token), `index.html missing Golden UX token: ${token}`);
+  }
+  // Zero split ES module ?v= imports inside js/
+  const walkJs = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((d) => {
+    const p = path.join(dir, d.name);
+    return d.isDirectory() ? walkJs(p) : (d.name.endsWith('.js') ? [p] : []);
+  });
+  for (const f of walkJs(path.join(ROOT, 'js'))) {
+    const src = fs.readFileSync(f, 'utf8');
+    const relImports = [...src.matchAll(/from\s+['"](\.\.?\/(?:core\/|render\/)?[a-z0-9\-]+\.js(?:\?v=\d+)?)['"]/gi)];
+    for (const m of relImports) {
+      assert.ok(m[1].endsWith('?v=20'), `Split/stale import ${m[1]} in ${path.relative(ROOT, f)}`);
+    }
+  }
+  // Zero pre-satisfied missions at initialState (0/8)
+  const initialMc = {
+    activeMode: 'mode1', mode1SubView: '1A', mode2SubView: '2A', mode3SubView: '3A', mode4SubView: '4A',
+    wallType: 'concrete', massKg: 1000, uMs: 15, restitution: 0.15, deltaTSec: 0.04,
+    m1: 2.0, m2: 2.0, u1: 4.0, u2: 0.0, restitution1d: 1.0,
+    expM1: 2.0, expM2: 6.0, springEnergyJ: 24,
+    m1_2d: 1.0, m2_2d: 1.0, u1_2d: 4.5, bRatio: 0.55, restitution2d: 1.0,
+    cradleLift: 2, cradleMode: 'real',
+    bulletMassG: 20, blockMassKg: 1.98, bulletSpeedMs: 300, pendulumLenM: 1.5, g: 9.8
+  };
+  const prePassed = LAB_MISSIONS.filter((m) => evaluateMission(m.id, initialMc)?.completed);
+  assert.equal(prePassed.length, 0, `Expected 0/8 auto-pass missions, got: ${prePassed.map((x) => x.id).join(', ')}`);
 });
 
 test('v8 Realism: elasto-plastic crumple dx/dτ===v, exact embed conservation, smooth turning point & zero pill mini-chart', () => {

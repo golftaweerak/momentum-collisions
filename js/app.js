@@ -5,26 +5,26 @@
  * Mode 3A aim-line drag, 8 Missions, 10 Scenarios, Split 50:50 & Offline PWA.
  */
 
-import { WALL_PRESETS, computeImpulseSummary, evaluateImpulseTimeline } from './core/physics-impulse.js?v=16';
-import { PRESETS_1D, solveCollision1D, evaluateAirTrackAt, solveExplosion1D } from './core/physics-collision1d.js?v=16';
-import { solveCollision2D, evaluateCollision2DAt, solveNewtonsCradle } from './core/physics-collision2d.js?v=16';
-import { solveBallisticPendulum, evaluateBallisticAt } from './core/physics-ballistic.js?v=16';
-import { QUICK_SCENARIOS, getActiveParamSubview, computeDynamicMechanismSummary, MC_BRIDGE_SCHEMA } from './core/scenarios.js?v=16';
-import { LAB_MISSIONS, evaluateMission } from './core/missions.js?v=16';
-import { renderOfflineStaticMath, renderOfflineMixedHtml, renderOfflineTexToHtml } from './core/math-render.js?v=16';
+import { WALL_PRESETS, computeImpulseSummary, evaluateImpulseTimeline } from './core/physics-impulse.js?v=20';
+import { PRESETS_1D, solveCollision1D, evaluateAirTrackAt, solveExplosion1D } from './core/physics-collision1d.js?v=20';
+import { solveCollision2D, evaluateCollision2DAt, solveNewtonsCradle } from './core/physics-collision2d.js?v=20';
+import { solveBallisticPendulum, evaluateBallisticAt } from './core/physics-ballistic.js?v=20';
+import { QUICK_SCENARIOS, getActiveParamSubview, computeDynamicMechanismSummary, MC_BRIDGE_SCHEMA } from './core/scenarios.js?v=20';
+import { LAB_MISSIONS, GLOSSARY_TERMS, canUnlockMissionSolve, evaluateMission } from './core/missions.js?v=20';
+import { renderOfflineStaticMath, renderOfflineMixedHtml, renderOfflineTexToHtml } from './core/math-render.js?v=20';
 import { drawStaticBackdrop, getDefaultPhysicsLayers } from '../share/realworld/physics-lab-core.js?v=10';
 import { G_DEFAULT } from '../share/realworld/physics-solvers.js?v=10';
 import { parseSimBridgeParams } from '../share/sim-bridge.js?v=10';
-import { attachSharedLabControls } from '../share/physics-lab-shell.js?v=10';
+import { attachSharedLabControls, initPhysicsGoldenUx } from '../share/physics-lab-shell.js?v=10';
 import { applyExternalThemeSync } from '../share/aurora-sidebar.js?v=10';
-import { renderMode1Impulse, getLastImpulseScrubberRect, drawImpulseForceGraph } from './render/mode1-impulse.js?v=16';
-import { renderMode2Collision1D } from './render/mode2-collision1d.js?v=16';
-import { renderMode3Collision2D, getLastBilliardAimHandle } from './render/mode3-collision2d.js?v=16';
-import { renderMode4Ballistic, drawBallisticDiagnosticPanel } from './render/mode4-ballistic.js?v=16';
-import { renderModeDiagram2D, getLastDiagramAimHandle } from './render/diagram-2d.js?v=16';
-import { renderLiveCharts } from './render/charts.js?v=16';
-import { renderMiniChart } from './render/mini-chart.js?v=16';
-import { disposeMomentumLab3D } from './render/pbr-lab-engine.js?v=16';
+import { renderMode1Impulse, getLastImpulseScrubberRect, drawImpulseForceGraph } from './render/mode1-impulse.js?v=20';
+import { renderMode2Collision1D } from './render/mode2-collision1d.js?v=20';
+import { renderMode3Collision2D, getLastBilliardAimHandle } from './render/mode3-collision2d.js?v=20';
+import { renderMode4Ballistic, drawBallisticDiagnosticPanel } from './render/mode4-ballistic.js?v=20';
+import { renderModeDiagram2D, getLastDiagramAimHandle } from './render/diagram-2d.js?v=20';
+import { renderLiveCharts } from './render/charts.js?v=20';
+import { renderMiniChart } from './render/mini-chart.js?v=20';
+import { disposeMomentumLab3D } from './render/pbr-lab-engine.js?v=20';
 import { drawCleanLabel, getCleanLabelColors } from '../share/canvas-labels.js?v=10';
 
 const TIP_KEY = 'mc_tip_dismissed_v1';
@@ -141,6 +141,9 @@ export function initMomentumCollisionsApp({ initAuroraSidebar, toggleColorMode }
   let dragMode = null; // 'orbit' | 'scrub' | 'aim'
 
   let activeMissionId = null;
+  let missionAttempts = 0;
+  let missionHintViewed = false;
+  let missionSolvedExplain = '';
   let completedMissions = new Set();
   try {
     const saved = JSON.parse(localStorage.getItem(MISSIONS_DONE_KEY) || '[]');
@@ -157,6 +160,50 @@ export function initMomentumCollisionsApp({ initAuroraSidebar, toggleColorMode }
     defaultOpenDesktop: !isEmbed,
     currentLab: 'momentum-collisions'
   });
+
+  const goldenUx = initPhysicsGoldenUx({
+    storageKey: 'mc_show_all_params_v1',
+    glossaryTerms: GLOSSARY_TERMS,
+    sidebarId: 'controlSidebar',
+    popoverId: 'mcTermPopover',
+    showAllId: 'chkShowAllParams',
+    chartsSheetBtnId: 'mcChartsSheetBtn',
+    onBeforeOpenSheet: () => {
+      if (quickBarOpen) {
+        quickBarOpen = false;
+        renderQuickControls();
+      }
+    }
+  });
+
+  const syncAdvancedBadgesFromState = () => {
+    goldenUx.syncAdvancedBadges({
+      '1': Math.abs(state.restitution - DEFAULT_STATE.restitution) > 1e-4 ? 1 : 0,
+      '2A': (Math.abs(state.u2 - DEFAULT_STATE.u2) > 1e-4 ? 1 : 0)
+        + (Math.abs(state.restitution1d - DEFAULT_STATE.restitution1d) > 1e-4 ? 1 : 0),
+      '2B': Math.abs(state.springEnergyJ - DEFAULT_STATE.springEnergyJ) > 1e-4 ? 1 : 0,
+      '3A': (Math.abs(state.m1_2d - DEFAULT_STATE.m1_2d) > 1e-4 ? 1 : 0)
+        + (Math.abs(state.m2_2d - DEFAULT_STATE.m2_2d) > 1e-4 ? 1 : 0)
+        + (Math.abs(state.restitution2d - DEFAULT_STATE.restitution2d) > 1e-4 ? 1 : 0),
+      '4': Math.abs(state.pendulumLenM - DEFAULT_STATE.pendulumLenM) > 1e-4 ? 1 : 0
+    });
+  };
+
+  const expandTouchedAdvanced = (patch = {}) => {
+    const diff = (k) => k in patch && Math.abs(Number(patch[k]) - Number(DEFAULT_STATE[k])) > 1e-4;
+    if (diff('restitution')) goldenUx.expandAdvancedFor('1');
+    if (diff('u2') || diff('restitution1d')) goldenUx.expandAdvancedFor('2A');
+    if (diff('springEnergyJ')) goldenUx.expandAdvancedFor('2B');
+    if (diff('m1_2d') || diff('m2_2d') || diff('restitution2d')) goldenUx.expandAdvancedFor('3A');
+    if (diff('pendulumLenM')) goldenUx.expandAdvancedFor('4');
+  };
+
+  const recordMissionAttempt = () => {
+    if (!activeMissionId) return;
+    missionAttempts += 1;
+    const solveBtn = document.getElementById('mcMissionSolveBtn');
+    if (solveBtn) solveBtn.disabled = !canUnlockMissionSolve({ attempts: missionAttempts, hintViewed: missionHintViewed });
+  };
   if (parsedBridge.meta.theme || parsedBridge.meta.shop) {
     applyExternalThemeSync({ colorMode: parsedBridge.meta.theme, shopTheme: parsedBridge.meta.shop });
   }
@@ -216,7 +263,7 @@ export function initMomentumCollisionsApp({ initAuroraSidebar, toggleColorMode }
 
   function syncViewModeUi() {
     document.querySelectorAll('[data-view-mode]').forEach((b) => {
-      const act = b.getAttribute('data-view-mode') === state.viewMode;
+      const act = !b.disabled && b.getAttribute('data-view-mode') === state.viewMode;
       b.classList.toggle('is-active', act);
       b.setAttribute('aria-pressed', String(act));
     });
@@ -305,16 +352,20 @@ export function initMomentumCollisionsApp({ initAuroraSidebar, toggleColorMode }
     const topEl = document.querySelector('.pl-stage-top');
     const topH = topEl ? Math.round(topEl.getBoundingClientRect().height + 14) : 54;
     metrics.topSafe = Math.max(48, topH);
-    const dockEl = document.getElementById('mcControlDock');
-    const dockTop = dockEl ? dockEl.getBoundingClientRect().top : window.innerHeight - 58;
-    const stageBot = panelStage ? panelStage.getBoundingClientRect().bottom : window.innerHeight;
-    metrics.bottomSafe = Math.max(58, Math.round(stageBot - dockTop) + 8);
+    if (window.innerWidth <= 1099 && window.innerHeight >= 541 && document.body.classList.contains('gg-sidebar-open')) {
+      metrics.bottomSafe = 8;
+    } else {
+      const dockEl = document.getElementById('mcControlDock');
+      const dockTop = dockEl ? dockEl.getBoundingClientRect().top : window.innerHeight - 58;
+      const stageBot = panelStage ? panelStage.getBoundingClientRect().bottom : window.innerHeight;
+      metrics.bottomSafe = Math.max(58, Math.round(stageBot - dockTop) + 8);
+    }
     return metrics;
   }
 
   function drawCurrent() {
     if (!ctx || state.activeMode === 'charts') {
-      if (state.activeMode === 'charts') renderLiveCharts(state, isDarkMode());
+      if (state.activeMode === 'charts') renderLiveCharts({ ...state, chartsParamGroup }, isDarkMode());
       return;
     }
     const m = ensureMetrics();
@@ -343,6 +394,7 @@ export function initMomentumCollisionsApp({ initAuroraSidebar, toggleColorMode }
       else if (state.activeMode === 'mode4') res = renderMode4Ballistic(ctx, targetRect, state, cam, { isDark, ...opts });
       if (res && res.fellBack) {
         fellBackToDiagram = true;
+        sharedControls?.handleWebGLFallback?.(true);
         renderModeDiagram2D(ctx, targetRect, state, {
           isDark,
           compact: targetRect.w < 540,
@@ -495,10 +547,17 @@ export function initMomentumCollisionsApp({ initAuroraSidebar, toggleColorMode }
 
   function syncSidebarParamGroups() {
     const isCharts = state.activeMode === 'charts';
+    document.body.classList.toggle('is-charts-mode', isCharts);
     if (chartsParamSwitch) chartsParamSwitch.hidden = !isCharts;
     const sv = isCharts ? chartsParamGroup : getActiveParamSubview(state);
     document.querySelectorAll('[data-chart-param]').forEach((b) => {
       b.classList.toggle('is-active', b.getAttribute('data-chart-param') === chartsParamGroup);
+    });
+    const focusId = chartsParamGroup === '2' ? 'mcChartRestitution'
+      : (chartsParamGroup === '3A' || chartsParamGroup === '3B') ? 'mcChartAngle2D'
+        : chartsParamGroup === '4' ? 'mcChartBallistic' : 'mcChartImpulse';
+    document.querySelectorAll('#panelCharts .pl-chart-card').forEach((card) => {
+      card.classList.toggle('is-chart-focus', Boolean(card.querySelector(`#${focusId}`)));
     });
     document.querySelectorAll('.pl-subview-group').forEach((grp) => {
       const tag = grp.getAttribute('data-param-subview');
@@ -531,7 +590,9 @@ export function initMomentumCollisionsApp({ initAuroraSidebar, toggleColorMode }
     setRange('slDeltaT', state.deltaTSec, `${Number(state.deltaTSec).toFixed(2)} s`);
     setRange('slRestitution', state.restitution, eTag(state.restitution));
     document.querySelectorAll('[data-wall-type]').forEach((b) => {
-      b.classList.toggle('is-active', b.getAttribute('data-wall-type') === state.wallType);
+      const act = b.getAttribute('data-wall-type') === state.wallType;
+      b.classList.toggle('is-active', act);
+      b.setAttribute('aria-pressed', String(act));
     });
 
     setRange('slM1', state.m1, `${Number(state.m1).toFixed(1)} kg`);
@@ -539,6 +600,12 @@ export function initMomentumCollisionsApp({ initAuroraSidebar, toggleColorMode }
     setRange('slU1', state.u1, `${Number(state.u1).toFixed(1)} m/s`);
     setRange('slU2', state.u2, `${Number(state.u2).toFixed(1)} m/s`);
     setRange('slRestitution1d', state.restitution1d, eTag(state.restitution1d));
+    document.querySelectorAll('[data-preset1d]').forEach((b) => {
+      const p = PRESETS_1D[b.getAttribute('data-preset1d')];
+      const act = Boolean(p && Math.abs(state.m1 - p.m1) < 1e-4 && Math.abs(state.m2 - p.m2) < 1e-4 && Math.abs(state.u1 - p.u1) < 1e-4 && Math.abs(state.u2 - p.u2) < 1e-4 && Math.abs(state.restitution1d - p.e) < 1e-4);
+      b.classList.toggle('is-active', act);
+      b.setAttribute('aria-pressed', String(act));
+    });
 
     setRange('slExpM1', state.expM1, `${Number(state.expM1).toFixed(1)} kg`);
     setRange('slExpM2', state.expM2, `${Number(state.expM2).toFixed(1)} kg`);
@@ -552,13 +619,17 @@ export function initMomentumCollisionsApp({ initAuroraSidebar, toggleColorMode }
 
     setRange('slCradleLift', state.cradleLift, `${state.cradleLift} ลูก`);
     document.querySelectorAll('[data-cradle-mode]').forEach((b) => {
-      b.classList.toggle('is-active', b.getAttribute('data-cradle-mode') === state.cradleMode);
+      const act = b.getAttribute('data-cradle-mode') === state.cradleMode;
+      b.classList.toggle('is-active', act);
+      b.setAttribute('aria-pressed', String(act));
     });
 
     setRange('slBulletMass', state.bulletMassG, `${state.bulletMassG} g`);
     setRange('slBlockMass', state.blockMassKg, `${Number(state.blockMassKg).toFixed(2)} kg`);
     setRange('slBulletSpeed', state.bulletSpeedMs, `${state.bulletSpeedMs} m/s`);
     setRange('slPendulumLen', state.pendulumLenM, `${Number(state.pendulumLenM).toFixed(2)} m`);
+
+    syncAdvancedBadgesFromState();
 
     const syncChk = (idA, idB, val) => {
       const a = document.getElementById(idA);
@@ -636,14 +707,17 @@ export function initMomentumCollisionsApp({ initAuroraSidebar, toggleColorMode }
     } else {
       html = slider('bulletSpeedMs', 'ความเร็ว u', 100, 550, 10, state.bulletSpeedMs, (v) => `${v} m/s`) +
         slider('bulletMassG', 'มวลกระสุน m', 5, 80, 5, state.bulletMassG, (v) => `${v} g`) +
-        slider('blockMassKg', 'มวลไม้ M', 0.5, 5, 0.05, state.blockMassKg, (v) => `${Number(v).toFixed(2)} kg`);
+        slider('blockMassKg', 'มวลไม้ M', 0.5, 5, 0.02, state.blockMassKg, (v) => `${Number(v).toFixed(2)} kg`);
     }
-    quickBar.innerHTML = html;
+    quickBar.innerHTML = html + `<div class="pl-quick-row"><button type="button" class="pl-quick-sheet-btn" data-qq-open-sheet="1">ปรับค่าทั้งหมด</button></div>`;
+
+    quickBar.querySelector('[data-qq-open-sheet]')?.addEventListener('click', () => goldenUx.openBottomSheet());
 
     quickBar.querySelectorAll('input[data-qq-key]').forEach((inp) => {
       const k = inp.getAttribute('data-qq-key');
       inp.addEventListener('input', () => {
         state[k] = Number(inp.value);
+        recordMissionAttempt();
         syncControlsFromState();
         const ve = document.getElementById(`qqv_${k}`);
         if (ve) {
@@ -653,6 +727,7 @@ export function initMomentumCollisionsApp({ initAuroraSidebar, toggleColorMode }
           else if (k === 'u1_2d') ve.textContent = `${Number(state[k]).toFixed(1)} m/s`;
           else if (k === 'springEnergyJ') ve.textContent = `${state[k]} J`;
           else if (k === 'bulletMassG') ve.textContent = `${state[k]} g`;
+          else if (k === 'blockMassKg') ve.textContent = `${Number(state[k]).toFixed(2)} kg`;
           else if (k === 'cradleLift') ve.textContent = `${state[k]} ลูก`;
           else ve.textContent = `${Number(state[k]).toFixed(1)} kg`;
         }
@@ -664,22 +739,27 @@ export function initMomentumCollisionsApp({ initAuroraSidebar, toggleColorMode }
       const wt = b.getAttribute('data-qq-wall');
       state.wallType = wt;
       state.deltaTSec = WALL_PRESETS[wt].deltaTSec;
+      state.restitution = WALL_PRESETS[wt].restitution;
       state.impulseProgress = 0;
+      recordMissionAttempt();
       syncControlsFromState(); renderQuickControls(); updateHudAndReadouts(); drawCurrent();
     }));
     quickBar.querySelectorAll('[data-qq-preset1d]').forEach((b) => b.addEventListener('click', () => {
       const p = PRESETS_1D[b.getAttribute('data-qq-preset1d')];
       if (!p) return;
       Object.assign(state, { m1: p.m1, m2: p.m2, u1: p.u1, u2: p.u2, restitution1d: p.e, simTime2: 0 });
+      recordMissionAttempt();
       syncControlsFromState(); renderQuickControls(); updateHudAndReadouts(); drawCurrent();
     }));
     quickBar.querySelectorAll('[data-qq-rightangle]').forEach((b) => b.addEventListener('click', () => {
       Object.assign(state, { m1_2d: 1.0, m2_2d: 1.0, restitution2d: 1.0, bRatio: 0.55, simTime3A: 0 });
+      recordMissionAttempt();
       syncControlsFromState(); renderQuickControls(); updateHudAndReadouts(); drawCurrent();
     }));
     quickBar.querySelectorAll('[data-qq-cradle]').forEach((b) => b.addEventListener('click', () => {
       state.cradleMode = b.getAttribute('data-qq-cradle');
       state.simTime3B = 0;
+      recordMissionAttempt();
       syncControlsFromState(); renderQuickControls(); updateHudAndReadouts(); drawCurrent();
     }));
   }
@@ -737,16 +817,33 @@ export function initMomentumCollisionsApp({ initAuroraSidebar, toggleColorMode }
       }
     }
 
+    const progressEl = document.getElementById('mcMissionProgress');
+    if (progressEl) progressEl.textContent = `ภารกิจสำเร็จ ${completedMissions.size}/${LAB_MISSIONS.length}`;
+
     if (activeMissionId) {
+      const svNow = getActiveParamSubview(state);
+      missionHud?.classList.toggle('pl-hud-top-left', svNow === '1B' || svNow === '4B');
       const m = LAB_MISSIONS.find((x) => x.id === activeMissionId);
       const ev = evaluateMission(activeMissionId, state);
       if (m && ev) {
-        if (ev.completed) { completedMissions.add(m.id); saveMissions(); }
+        if (ev.completed) {
+          completedMissions.add(m.id);
+          saveMissions();
+          if (!missionSolvedExplain && m.solveExplanationTh) missionSolvedExplain = m.solveExplanationTh;
+        }
+        if (progressEl) progressEl.textContent = `ภารกิจสำเร็จ ${completedMissions.size}/${LAB_MISSIONS.length}`;
         document.getElementById('mcMissionHudTitle').textContent = m.titleTh;
         document.getElementById('mcMissionHudGoal').textContent = m.goalTh;
         document.getElementById('mcMissionHudHint').textContent = m.hintTh;
         const passCount = ev.checks.filter((c) => c.pass).length;
-        document.getElementById('mcMissionHudBadge').textContent = `${passCount}/${ev.checks.length}`;
+        document.getElementById('mcMissionHudBadge').textContent = `ขั้นตอนย่อย ${passCount}/${ev.checks.length}`;
+        const solveBtn = document.getElementById('mcMissionSolveBtn');
+        if (solveBtn) solveBtn.disabled = !(ev.completed || canUnlockMissionSolve({ attempts: missionAttempts, hintViewed: missionHintViewed }));
+        const expEl = document.getElementById('mcMissionHudExplain');
+        if (expEl) {
+          expEl.textContent = missionSolvedExplain;
+          expEl.hidden = !missionSolvedExplain;
+        }
         const ul = document.getElementById('mcMissionHudChecks');
         ul.innerHTML = '';
         ev.checks.forEach((c) => {
@@ -775,9 +872,19 @@ export function initMomentumCollisionsApp({ initAuroraSidebar, toggleColorMode }
       btn.append(strong, small);
       btn.addEventListener('click', () => {
         activeMissionId = m.id;
+        missionAttempts = 0;
+        missionHintViewed = false;
+        missionSolvedExplain = '';
         if (missionHud) missionHud.hidden = false;
         setMechBarVisible(false);
         document.getElementById('mcMissionHudHint').hidden = true;
+        const expEl = document.getElementById('mcMissionHudExplain');
+        if (expEl) { expEl.textContent = ''; expEl.hidden = true; }
+        if (m.startPatch && !completedMissions.has(m.id)) {
+          Object.assign(state, m.startPatch);
+          syncControlsFromState();
+        }
+        expandTouchedAdvanced(m.startPatch || {});
         if (m.solvePatch.activeMode) switchMode(m.solvePatch.activeMode, true);
         if (window.innerWidth < 1100) document.getElementById('ggSidebarCloseBtn')?.click();
         updateHudAndReadouts();
@@ -801,6 +908,7 @@ export function initMomentumCollisionsApp({ initAuroraSidebar, toggleColorMode }
       btn.append(strong, small);
       btn.addEventListener('click', () => {
         Object.assign(state, sc.patch);
+        expandTouchedAdvanced(sc.patch);
         if (sc.patch.activeMode) switchMode(sc.patch.activeMode, false);
         syncControlsFromState();
         syncSidebarParamGroups();
@@ -815,6 +923,7 @@ export function initMomentumCollisionsApp({ initAuroraSidebar, toggleColorMode }
   }
 
   function switchMode(mode, keepMission = false) {
+    goldenUx.closePopover();
     state.activeMode = mode;
     if (!keepMission && mode === 'charts' && state.splitActive) setSplitMode(false);
 
@@ -880,24 +989,28 @@ export function initMomentumCollisionsApp({ initAuroraSidebar, toggleColorMode }
     lastTs = ts;
     const dt = rawDt * SPEEDS[state.speedIdx];
 
-    if (state.activeMode === 'mode1') {
+    const stepMode = state.activeMode === 'charts'
+      ? (chartsParamGroup === '2' ? 'mode2' : (chartsParamGroup === '3A' || chartsParamGroup === '3B') ? 'mode3' : chartsParamGroup === '4' ? 'mode4' : 'mode1')
+      : state.activeMode;
+
+    if (stepMode === 'mode1') {
       state.impulseProgress += dt * 0.24;
       if (state.impulseProgress > 1.0) state.impulseProgress = 0.0;
-    } else if (state.activeMode === 'mode2') {
+    } else if (stepMode === 'mode2') {
       if (state.mode2SubView === '2B') {
         state.simTime2 = (state.simTime2 + dt * 0.9) % 2.8;
       } else {
         const ev = evaluateAirTrackAt(0, { m1: state.m1, m2: state.m2, u1: state.u1, u2: state.u2, e: state.restitution1d });
         state.simTime2 = (state.simTime2 + dt * 0.95) % (ev.loopPeriodSec || 3.0);
       }
-    } else if (state.activeMode === 'mode3') {
-      if (state.mode3SubView === '3B') {
+    } else if (stepMode === 'mode3') {
+      if (state.mode3SubView === '3B' || chartsParamGroup === '3B') {
         state.simTime3B += dt;
       } else {
         const ev = evaluateCollision2DAt(0, { m1: state.m1_2d, m2: state.m2_2d, u1: state.u1_2d, bRatio: state.bRatio, e: state.restitution2d });
         state.simTime3A = (state.simTime3A + dt * 0.95) % (ev.loopPeriodSec || 2.8);
       }
-    } else if (state.activeMode === 'mode4') {
+    } else if (stepMode === 'mode4') {
       const ev = evaluateBallisticAt(0, {
         bulletMassKg: state.bulletMassG / 1000,
         blockMassKg: state.blockMassKg,
@@ -941,6 +1054,7 @@ export function initMomentumCollisionsApp({ initAuroraSidebar, toggleColorMode }
   // Bind Sidebar Sub-tabs
   document.querySelectorAll('.pl-sb-tab').forEach((btn) => {
     btn.addEventListener('click', () => {
+      goldenUx.closePopover();
       const target = btn.getAttribute('data-sb-tab');
       document.querySelectorAll('.pl-sb-tab').forEach((b) => {
         const active = b === btn;
@@ -958,6 +1072,7 @@ export function initMomentumCollisionsApp({ initAuroraSidebar, toggleColorMode }
     const el = document.getElementById(id);
     el?.addEventListener('input', () => {
       state[key] = Number(el.value);
+      recordMissionAttempt();
       onAfter?.();
       syncControlsFromState();
       updateHudAndReadouts();
@@ -993,6 +1108,7 @@ export function initMomentumCollisionsApp({ initAuroraSidebar, toggleColorMode }
     state.deltaTSec = WALL_PRESETS[wt].deltaTSec;
     state.restitution = WALL_PRESETS[wt].restitution;
     state.impulseProgress = 0;
+    recordMissionAttempt();
     syncControlsFromState();
     updateHudAndReadouts();
     drawCurrent();
@@ -1002,7 +1118,8 @@ export function initMomentumCollisionsApp({ initAuroraSidebar, toggleColorMode }
     const p = PRESETS_1D[b.getAttribute('data-preset1d')];
     if (!p) return;
     Object.assign(state, { m1: p.m1, m2: p.m2, u1: p.u1, u2: p.u2, restitution1d: p.e, simTime2: 0 });
-    document.querySelectorAll('[data-preset1d]').forEach((x) => x.classList.toggle('is-active', x === b));
+    expandTouchedAdvanced({ u2: p.u2, restitution1d: p.e });
+    recordMissionAttempt();
     syncControlsFromState();
     updateHudAndReadouts();
     drawCurrent();
@@ -1011,6 +1128,7 @@ export function initMomentumCollisionsApp({ initAuroraSidebar, toggleColorMode }
   document.querySelectorAll('[data-cradle-mode]').forEach((b) => b.addEventListener('click', () => {
     state.cradleMode = b.getAttribute('data-cradle-mode');
     state.simTime3B = 0;
+    recordMissionAttempt();
     syncControlsFromState();
     updateHudAndReadouts();
     drawCurrent();
@@ -1078,6 +1196,7 @@ export function initMomentumCollisionsApp({ initAuroraSidebar, toggleColorMode }
   // View Mode Switcher (3D | Diagram | Compare), FBD Toggle & Print-Ready 2x Transparent Diagram PNG Export
   document.querySelectorAll('[data-view-mode]').forEach((btn) => {
     btn.addEventListener('click', () => {
+      if (btn.disabled || btn.getAttribute('aria-disabled') === 'true') return;
       const next = btn.getAttribute('data-view-mode') || '3d';
       state.viewMode = next;
       if (next === 'compare') {
@@ -1121,6 +1240,7 @@ export function initMomentumCollisionsApp({ initAuroraSidebar, toggleColorMode }
     btn.addEventListener('click', () => {
       chartsParamGroup = btn.getAttribute('data-chart-param') || '1';
       syncSidebarParamGroups();
+      if (state.activeMode === 'charts') renderLiveCharts({ ...state, chartsParamGroup }, isDarkMode());
     });
   });
   mechToggleBtn?.addEventListener('click', () => {
@@ -1169,11 +1289,16 @@ export function initMomentumCollisionsApp({ initAuroraSidebar, toggleColorMode }
   document.getElementById('mcMissionHintBtn')?.addEventListener('click', () => {
     const h = document.getElementById('mcMissionHudHint');
     if (h) h.hidden = !h.hidden;
+    missionHintViewed = true;
+    const solveBtn = document.getElementById('mcMissionSolveBtn');
+    if (solveBtn) solveBtn.disabled = !canUnlockMissionSolve({ attempts: missionAttempts, hintViewed: missionHintViewed });
   });
   document.getElementById('mcMissionSolveBtn')?.addEventListener('click', () => {
     const m = LAB_MISSIONS.find((x) => x.id === activeMissionId);
-    if (!m) return;
+    if (!m || !canUnlockMissionSolve({ attempts: missionAttempts, hintViewed: missionHintViewed })) return;
     Object.assign(state, m.solvePatch);
+    expandTouchedAdvanced(m.solvePatch);
+    missionSolvedExplain = m.solveExplanationTh || '';
     if (m.solvePatch.activeMode) switchMode(m.solvePatch.activeMode, true);
     syncControlsFromState();
     updateHudAndReadouts();

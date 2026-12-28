@@ -2,7 +2,7 @@
  * Pure Physics Engine — Mode 2: 1D Collisions & Spring Explosion Separation
  * Zero DOM / Canvas / Three.js dependencies. Safe for Node.js unit tests.
  *
- * Equations (IPST M.4 Vol.2 Ch.6 / POSN):
+ * Equations (Standard high-school physics):
  *   v1 = [m1 u1 + m2 u2 - m2 e (u1 - u2)] / (m1 + m2)
  *   v2 = [m1 u1 + m2 u2 + m1 e (u1 - u2)] / (m1 + m2)
  *   ΔE_loss = ½ μ (u1 - u2)² (1 - e²), where μ = m1 m2 / (m1 + m2)

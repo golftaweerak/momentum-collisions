@@ -2,7 +2,7 @@
  * Pure Physics Engine — Mode 1: Impulse, Momentum Change & Crumple Zone
  * Zero DOM / Canvas / Three.js dependencies. Safe for Node.js unit tests.
  *
- * Equations (IPST M.4 Vol.2 Ch.6 / POSN):
+ * Equations (Standard high-school physics):
  *   Δp = m (v - u)
  *   F_avg = Δp / Δt
  *   F(t) = F_max · sin²(π t / Δt), where F_max = 2 F_avg
