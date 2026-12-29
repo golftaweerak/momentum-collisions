@@ -5,30 +5,40 @@
  * Mode 3A aim-line drag, 8 Missions, 10 Scenarios, Split 50:50 & Offline PWA.
  */
 
-import { WALL_PRESETS, computeImpulseSummary, evaluateImpulseTimeline } from './core/physics-impulse.js?v=24';
-import { PRESETS_1D, solveCollision1D, evaluateAirTrackAt, solveExplosion1D } from './core/physics-collision1d.js?v=24';
-import { solveCollision2D, evaluateCollision2DAt, solveNewtonsCradle } from './core/physics-collision2d.js?v=24';
-import { solveBallisticPendulum, evaluateBallisticAt } from './core/physics-ballistic.js?v=24';
-import { QUICK_SCENARIOS, getActiveParamSubview, computeDynamicMechanismSummary, MC_BRIDGE_SCHEMA } from './core/scenarios.js?v=24';
-import { LAB_MISSIONS, GLOSSARY_TERMS, canUnlockMissionSolve, evaluateMission } from './core/missions.js?v=24';
-import { renderOfflineStaticMath, renderOfflineMixedHtml, renderOfflineTexToHtml } from './core/math-render.js?v=24';
+import { WALL_PRESETS, computeImpulseSummary, evaluateImpulseTimeline } from './core/physics-impulse.js?v=25';
+import { PRESETS_1D, solveCollision1D, evaluateAirTrackAt, solveExplosion1D } from './core/physics-collision1d.js?v=25';
+import { solveCollision2D, evaluateCollision2DAt, solveNewtonsCradle } from './core/physics-collision2d.js?v=25';
+import { solveBallisticPendulum, evaluateBallisticAt } from './core/physics-ballistic.js?v=25';
+import { QUICK_SCENARIOS, getActiveParamSubview, computeDynamicMechanismSummary, MC_BRIDGE_SCHEMA } from './core/scenarios.js?v=25';
+import { LAB_MISSIONS, GLOSSARY_TERMS, canUnlockMissionSolve, evaluateMission } from './core/missions.js?v=25';
+import { renderOfflineStaticMath, renderOfflineMixedHtml, renderOfflineTexToHtml } from './core/math-render.js?v=25';
 import { drawStaticBackdrop, getDefaultPhysicsLayers } from '../share/realworld/physics-lab-core.js?v=10';
 import { G_DEFAULT } from '../share/realworld/physics-solvers.js?v=10';
 import { parseSimBridgeParams } from '../share/sim-bridge.js?v=10';
 import { attachSharedLabControls, initPhysicsGoldenUx } from '../share/physics-lab-shell.js?v=10';
 import { applyExternalThemeSync } from '../share/aurora-sidebar.js?v=10';
-import { renderMode1Impulse, getLastImpulseScrubberRect, drawImpulseForceGraph } from './render/mode1-impulse.js?v=24';
-import { renderMode2Collision1D } from './render/mode2-collision1d.js?v=24';
-import { renderMode3Collision2D, getLastBilliardAimHandle } from './render/mode3-collision2d.js?v=24';
-import { renderMode4Ballistic, drawBallisticDiagnosticPanel } from './render/mode4-ballistic.js?v=24';
-import { renderModeDiagram2D, getLastDiagramAimHandle } from './render/diagram-2d.js?v=24';
-import { renderLiveCharts } from './render/charts.js?v=24';
-import { renderMiniChart } from './render/mini-chart.js?v=24';
-import { disposeMomentumLab3D } from './render/pbr-lab-engine.js?v=24';
+import {
+  registerLabMissions,
+  recordMissionComplete,
+  markMissionAssisted,
+  clearMissionAssisted,
+  isMissionAssisted,
+  recordSimInteract,
+  bindSimInteractListeners
+} from '../share/sim-gamification.js?v=10';
+import { renderMode1Impulse, getLastImpulseScrubberRect, drawImpulseForceGraph } from './render/mode1-impulse.js?v=25';
+import { renderMode2Collision1D } from './render/mode2-collision1d.js?v=25';
+import { renderMode3Collision2D, getLastBilliardAimHandle } from './render/mode3-collision2d.js?v=25';
+import { renderMode4Ballistic, drawBallisticDiagnosticPanel } from './render/mode4-ballistic.js?v=25';
+import { renderModeDiagram2D, getLastDiagramAimHandle } from './render/diagram-2d.js?v=25';
+import { renderLiveCharts } from './render/charts.js?v=25';
+import { renderMiniChart } from './render/mini-chart.js?v=25';
+import { disposeMomentumLab3D } from './render/pbr-lab-engine.js?v=25';
 import { drawCleanLabel, getCleanLabelColors } from '../share/canvas-labels.js?v=10';
 
 const TIP_KEY = 'mc_tip_dismissed_v1';
 const MISSIONS_DONE_KEY = 'mc_missions_done_v1';
+const LAB_KEY = 'momentum-collisions';
 const SPEEDS = [0.1, 0.25, 1, 2];
 
 const SUB_VIEWS = {
@@ -160,6 +170,9 @@ export function initMomentumCollisionsApp({ initAuroraSidebar, toggleColorMode }
     defaultOpenDesktop: !isEmbed,
     currentLab: 'momentum-collisions'
   });
+
+  registerLabMissions(LAB_KEY, LAB_MISSIONS.length);
+  bindSimInteractListeners(LAB_KEY);
 
   const goldenUx = initPhysicsGoldenUx({
     storageKey: 'mc_show_all_params_v1',
@@ -837,8 +850,12 @@ export function initMomentumCollisionsApp({ initAuroraSidebar, toggleColorMode }
       const ev = evaluateMission(activeMissionId, state);
       if (m && ev) {
         if (ev.completed) {
-          completedMissions.add(m.id);
-          saveMissions();
+          const assisted = isMissionAssisted(LAB_KEY, m.id);
+          if (!assisted) {
+            completedMissions.add(m.id);
+            saveMissions();
+          }
+          recordMissionComplete(LAB_KEY, m.id, { solvedBySelf: !assisted });
           if (!missionSolvedExplain && m.solveExplanationTh) missionSolvedExplain = m.solveExplanationTh;
         }
         if (progressEl) progressEl.textContent = `ภารกิจสำเร็จ ${completedMissions.size}/${LAB_MISSIONS.length}`;
@@ -891,6 +908,7 @@ export function initMomentumCollisionsApp({ initAuroraSidebar, toggleColorMode }
         const expEl = document.getElementById('mcMissionHudExplain');
         if (expEl) { expEl.textContent = ''; expEl.hidden = true; }
         if (m.startPatch && !completedMissions.has(m.id)) {
+          clearMissionAssisted(LAB_KEY, m.id);
           Object.assign(state, m.startPatch);
           syncControlsFromState();
         }
@@ -1169,7 +1187,10 @@ export function initMomentumCollisionsApp({ initAuroraSidebar, toggleColorMode }
   bindLayer('chkShowMechBar', 'popShowMechBar', 'showMechBar');
 
   // Dock & Top Controls
-  playBtn?.addEventListener('click', () => setPlaying(!state.playing));
+  playBtn?.addEventListener('click', () => {
+    if (!state.playing) recordSimInteract(LAB_KEY, 'run');
+    setPlaying(!state.playing);
+  });
   speedBtn?.addEventListener('click', () => {
     state.speedIdx = (state.speedIdx + 1) % SPEEDS.length;
     speedBtn.textContent = `${SPEEDS[state.speedIdx]}×`;
@@ -1306,6 +1327,7 @@ export function initMomentumCollisionsApp({ initAuroraSidebar, toggleColorMode }
   document.getElementById('mcMissionSolveBtn')?.addEventListener('click', () => {
     const m = LAB_MISSIONS.find((x) => x.id === activeMissionId);
     if (!m || !canUnlockMissionSolve({ attempts: missionAttempts, hintViewed: missionHintViewed })) return;
+    markMissionAssisted(LAB_KEY, m.id);
     Object.assign(state, m.solvePatch);
     expandTouchedAdvanced(m.solvePatch);
     missionSolvedExplain = m.solveExplanationTh || '';
