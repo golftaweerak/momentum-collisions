@@ -73,7 +73,7 @@ function getImpulseScene(renderer) {
   rail.castShadow = true;
   const rulerStrip = new THREE.Mesh(
     new THREE.PlaneGeometry(6.6, 0.20),
-    new THREE.MeshBasicMaterial({ map: makeHighResRulerTexture(renderer) })
+    new THREE.MeshStandardMaterial({ map: makeHighResRulerTexture(renderer), roughness: 0.45, metalness: 0.12 })
   );
   rulerStrip.position.set(0, -0.11, 0.65);
   scene.add(rail, rulerStrip);
@@ -227,6 +227,7 @@ export function renderImpulseLab3D(ctx, rect, simData, state, cam, isDark = true
   const isElasticSpring = isCrumple && eVal > 0.65;
   s.crumpleGroup.visible = isCrumple;
   s.coilGroup.visible = isElasticSpring;
+  s.plateMid.visible = isElasticSpring;
   s.accordionBlocks.forEach((seg) => { seg.visible = isCrumple && !isElasticSpring; });
 
   // Sled nose hardware matches physical material (rigid struts on concrete/plastic, coils on elastic spring)
@@ -281,7 +282,7 @@ export function renderImpulseLab3D(ctx, rect, simData, state, cam, isDark = true
         seg.position.set(s.wallX - curLen + 0.06 + (idx + 0.5) * segLen, 0.36, 0);
       });
     }
-    const glow = clamp(simData.deformFrac * 0.85, 0, 0.85);
+    const glow = clamp(simData.deformFrac * 0.40, 0, 0.40);
     s.crumpleMat.emissiveIntensity = glow;
     s.accordionMat.emissiveIntensity = glow * 0.65;
   }
@@ -373,7 +374,10 @@ function getAirTrackScene(renderer) {
   const rail = new THREE.Mesh(railGeo, trackMat);
   rail.castShadow = true;
   rail.receiveShadow = true;
-  const ruler = new THREE.Mesh(new THREE.PlaneGeometry(6.8, 0.19), new THREE.MeshBasicMaterial({ map: makeHighResRulerTexture(renderer) }));
+  const ruler = new THREE.Mesh(
+    new THREE.PlaneGeometry(6.8, 0.19),
+    new THREE.MeshStandardMaterial({ map: makeHighResRulerTexture(renderer), roughness: 0.45, metalness: 0.12 })
+  );
   ruler.position.set(0, -0.30, 0.49);
   scene.add(rail, ruler);
 
@@ -397,12 +401,24 @@ function getAirTrackScene(renderer) {
 
   const makeGlider = (mat) => {
     const grp = new THREE.Group();
-    const base = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.30, 0.72), mat);
-    base.position.set(0, 0.18, 0);
+    const gliderProfile = new THREE.Shape();
+    gliderProfile.moveTo(-0.36, 0.33);
+    gliderProfile.lineTo(0.36, 0.33);
+    gliderProfile.lineTo(0.36, -0.188);
+    gliderProfile.lineTo(0.30, -0.152);
+    gliderProfile.lineTo(0.0, 0.025);
+    gliderProfile.lineTo(-0.30, -0.152);
+    gliderProfile.lineTo(-0.36, -0.188);
+    gliderProfile.closePath();
+    const gliderGeo = new THREE.ExtrudeGeometry(gliderProfile, { depth: 0.86, bevelEnabled: false });
+    gliderGeo.rotateY(Math.PI / 2);
+    gliderGeo.translate(-0.43, 0, 0);
+    const base = new THREE.Mesh(gliderGeo, mat);
     base.castShadow = true;
     base.receiveShadow = true;
-    const fin = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.14, 0.08), springMat);
-    fin.position.set(0, 0.40, 0);
+    const fin = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.16, 0.04), springMat);
+    fin.position.set(0, 0.41, -0.30);
+    fin.castShadow = true;
     const massStack = createBrassMassStack(brassMat);
     massStack.position.set(0, 0.33, 0);
     const comDot = new THREE.Mesh(new THREE.SphereGeometry(0.055, 16, 16), new THREE.MeshBasicMaterial({ color: 0xfef08a }));
@@ -490,7 +506,7 @@ export function renderAirTrack3D(ctx, rect, simData, state, cam, isDark, isExplo
     s.rubberDamper.position.x = 0.43 + padLen * 0.5;
   }
 
-  // Show helical coil spring ONLY in 2B Explosion mode (strictly inside [f1Right, f2Left] gap!)
+  // Show helical coil spring ONLY in 2B Explosion mode (attached flush to Glider 1's right face!)
   s.midCoil.mesh.visible = isExplosion;
   if (isExplosion) {
     const f1Right = s.glider1.position.x + 0.43;
@@ -500,8 +516,7 @@ export function renderAirTrack3D(ctx, rect, simData, state, cam, isDark, isExplo
       ? Math.min(0.18, gapWorld)
       : Math.min(gapWorld, clamp(gapWorld, 0.18, 0.42));
     s.midCoil.updateLength(len);
-    const midGap = (f1Right + f2Left) * 0.5;
-    s.midCoil.mesh.position.x = clamp(midGap - len * 0.5, f1Right, f2Left - len);
+    s.midCoil.mesh.position.x = f1Right;
   }
 
   const layers = state.layers || {};
@@ -701,9 +716,11 @@ export function renderBilliard2DTable3D(ctx, rect, simData, state, cam, isDark) 
   s.ball1.position.set(clamp(simData.x1, -maxX, maxX), r, clamp(simData.z1, -maxZ, maxZ));
   s.ball2.position.set(clamp(simData.x2, -maxX, maxX), r, clamp(simData.z2, -maxZ, maxZ));
 
+  const ix = simData.contactX1 ?? simData.contactX;
+  const iz = simData.contactZ1 ?? simData.contactZ;
   const aimPos = s.aimLine.geometry.attributes.position;
   aimPos.setXYZ(0, -2.6, 0.03, sol.b);
-  aimPos.setXYZ(1, 0.2, 0.03, sol.b);
+  aimPos.setXYZ(1, ix, 0.03, sol.b);
   aimPos.needsUpdate = true;
   s.aimLine.computeLineDistances();
   s.aimRing.position.set(-1.6, 0.04, sol.b);
@@ -711,8 +728,6 @@ export function renderBilliard2DTable3D(ctx, rect, simData, state, cam, isDark) 
 
   const layers = state.layers || {};
   // Dashed post-collision trajectory rays intersecting at Ball 1's exact impact center (contactX1, contactZ1)
-  const ix = simData.contactX1 ?? simData.contactX;
-  const iz = simData.contactZ1 ?? simData.contactZ;
   if (simData.phase === 'after' && sol.speed1 > 0.05 && sol.speed2 > 0.05) {
     const u1x = sol.v1x / sol.speed1; const u1z = sol.v1z / sol.speed1;
     const u2x = sol.v2x / sol.speed2; const u2z = sol.v2z / sol.speed2;
@@ -1014,7 +1029,23 @@ function getBallisticScene(renderer) {
   collar.rotation.z = Math.PI / 2;
   collar.position.set(-2.26, baseY, 0);
   collar.castShadow = true;
-  scene.add(barrel, collar);
+  const barrelMountFlange = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.05, 0.50), steelMat);
+  barrelMountFlange.position.set(-2.68, -0.665, 0);
+  barrelMountFlange.castShadow = true;
+  barrelMountFlange.receiveShadow = true;
+  const barrelPedestalRear = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.34, 0.24), steelMat);
+  barrelPedestalRear.position.set(-2.90, -0.52, 0);
+  barrelPedestalRear.castShadow = true;
+  barrelPedestalRear.receiveShadow = true;
+  const barrelPedestalFront = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.34, 0.24), steelMat);
+  barrelPedestalFront.position.set(-2.46, -0.52, 0);
+  barrelPedestalFront.castShadow = true;
+  barrelPedestalFront.receiveShadow = true;
+  const barrelSpine = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.08, 0.20), steelMat);
+  barrelSpine.position.set(-2.68, -0.48, 0);
+  barrelSpine.castShadow = true;
+  barrelSpine.receiveShadow = true;
+  scene.add(barrel, collar, barrelMountFlange, barrelPedestalRear, barrelPedestalFront, barrelSpine);
 
   const block = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.54, 0.62), woodMat);
   block.position.set(0.35, baseY, 0);
@@ -1054,6 +1085,10 @@ function getBallisticScene(renderer) {
   return scenes.ballistic;
 }
 
+export function computeBallisticLaserEndX(bx, baseEndX = 2.35) {
+  return Math.max(bx + 0.35, baseEndX);
+}
+
 export function renderBallisticPendulum3D(ctx, rect, simData, state, cam, isDark = true) {
   const renderer = getPhysicsRenderer();
   if (!renderer) return { rendered: false, anchors: {} };
@@ -1072,9 +1107,11 @@ export function renderBallisticPendulum3D(ctx, rect, simData, state, cam, isDark
   s.postR.scale.y = postH;
   s.postR.position.y = postBottom + postH * 0.5;
   s.crossBar.position.y = pivotY;
-  const proScaleFactor = clamp(visRopeL / 1.9, 0.65, 1.28);
+  const proArcBaseR = (420 / 512) * 2.1;
+  const proCenterOffsetY = (216 / 512) * 2.1;
+  const proScaleFactor = (visRopeL * 0.88) / proArcBaseR;
   s.proScale.scale.set(proScaleFactor, proScaleFactor, 1);
-  s.proScale.position.y = pivotY - visRopeL * 0.46;
+  s.proScale.position.y = pivotY - proCenterOffsetY * proScaleFactor;
 
   const ang = simData.angleRad || 0;
   const bx = s.pivotX + Math.sin(ang) * visRopeL;
@@ -1100,9 +1137,10 @@ export function renderBallisticPendulum3D(ctx, rect, simData, state, cam, isDark
   wp.setXYZ(2, s.pivotX, pivotY, 0.60);
   wp.needsUpdate = true;
 
+  const laserEndX = computeBallisticLaserEndX(bx, 2.35);
   const lp = s.laser.geometry.attributes.position;
   lp.setXYZ(0, bx, by, 0.42);
-  lp.setXYZ(1, 2.35, by, 0.42);
+  lp.setXYZ(1, laserEndX, by, 0.42);
   lp.needsUpdate = true;
 
   const layers = state.layers || {};
@@ -1196,8 +1234,8 @@ export function renderBallisticPendulum3D(ctx, rect, simData, state, cam, isDark
     anchors: {
       block: projectPoint(s.camera, rect, bx, by - 0.44, 0),
       bullet: !simData.embedded ? projectPoint(s.camera, rect, s.bullet.position.x, s.bullet.position.y + 0.36, 0) : null,
-      heightRef: projectPoint(s.camera, rect, 2.35, by, 0.42),
-      baseRef: projectPoint(s.camera, rect, 2.35, s.baseY, 0.42),
+      heightRef: projectPoint(s.camera, rect, laserEndX, by, 0.42),
+      baseRef: projectPoint(s.camera, rect, laserEndX, s.baseY, 0.42),
       vTip: vTip ? projectPoint(s.camera, rect, vTip[0], vTip[1], vTip[2]) : null,
       pTip: pTip ? projectPoint(s.camera, rect, pTip[0], pTip[1], pTip[2]) : null
     }

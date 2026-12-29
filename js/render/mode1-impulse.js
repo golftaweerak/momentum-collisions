@@ -6,13 +6,13 @@
 
 import { drawCleanLabel, flushCleanLabels, getCleanLabelColors } from '../../share/canvas-labels.js?v=10';
 import { getTikzPalette, drawProjectedVectorSet } from '../../share/realworld/tikz-diagram-core.js?v=10';
-import { makeCanvasMathOpts } from '../core/math-render.js?v=26';
+import { makeCanvasMathOpts } from '../core/math-render.js?v=27';
 import {
   WALL_PRESETS,
   evaluateImpulseTimeline,
   sampleForceCurve
-} from '../core/physics-impulse.js?v=26';
-import { renderImpulseLab3D } from './pbr-lab-engine.js?v=26';
+} from '../core/physics-impulse.js?v=27';
+import { renderImpulseLab3D } from './pbr-lab-engine.js?v=27';
 
 let lastScrubberRect = null;
 export function getLastImpulseScrubberRect() {
@@ -20,6 +20,7 @@ export function getLastImpulseScrubberRect() {
 }
 
 export function drawImpulseForceGraph(ctx, graphRect, params, simData, { isDark = true, pal = getCleanLabelColors(isDark), compact = false } = {}) {
+  const tPal = getTikzPalette(isDark);
   const gx = graphRect.x;
   const gy = graphRect.y;
   const gw = Math.max(120, graphRect.w);
@@ -64,7 +65,7 @@ export function drawImpulseForceGraph(ctx, graphRect, params, simData, { isDark 
     ctx.stroke();
     ctx.restore();
     drawCleanLabel(ctx, compact ? '200 kN' : 'ขีดอันตราย 200 kN', gx + gw - 6, dangerY - 10, { x: gx - 48, y: gy - 12, w: gw + 64, h: gh + 44 }, {
-      isDark, align: 'right', color: '#f87171', fontSize: compact ? 9.5 : 10, palette: pal
+      isDark, align: 'right', color: tPal.mg, fontSize: compact ? 9.5 : 10, palette: pal
     });
   }
 
@@ -86,8 +87,8 @@ export function drawImpulseForceGraph(ctx, graphRect, params, simData, { isDark 
   if (curTau > 0.0005) {
     ctx.save();
     const grad = ctx.createLinearGradient(0, gy, 0, gy + gh);
-    grad.addColorStop(0, 'rgba(249, 115, 22, 0.56)');
-    grad.addColorStop(1, 'rgba(249, 115, 22, 0.08)');
+    grad.addColorStop(0, isDark ? 'rgba(249, 115, 22, 0.56)' : 'rgba(194, 65, 12, 0.30)');
+    grad.addColorStop(1, isDark ? 'rgba(249, 115, 22, 0.08)' : 'rgba(194, 65, 12, 0.05)');
     ctx.fillStyle = grad;
     ctx.beginPath();
     ctx.moveTo(toX(0), gy + gh);
@@ -102,7 +103,7 @@ export function drawImpulseForceGraph(ctx, graphRect, params, simData, { isDark 
     ctx.restore();
   }
 
-  ctx.strokeStyle = '#f97316';
+  ctx.strokeStyle = tPal.f;
   ctx.lineWidth = 2.4;
   ctx.beginPath();
   curveActive.points.forEach((pt, idx) => {
@@ -115,14 +116,14 @@ export function drawImpulseForceGraph(ctx, graphRect, params, simData, { isDark 
 
   const curX = toX(Math.min(tAxisMax, curTau));
   const curY = toY(simData.forceMag);
-  ctx.strokeStyle = '#38bdf8';
+  ctx.strokeStyle = tPal.p;
   ctx.lineWidth = 1.6;
   ctx.beginPath();
   ctx.moveTo(curX, gy);
   ctx.lineTo(curX, gy + gh);
   ctx.stroke();
 
-  ctx.fillStyle = '#f97316';
+  ctx.fillStyle = tPal.f;
   ctx.beginPath();
   ctx.arc(curX, curY, 4.5, 0, Math.PI * 2);
   ctx.fill();
@@ -146,7 +147,7 @@ export function drawImpulseForceGraph(ctx, graphRect, params, simData, { isDark 
     gx + gw - 8,
     gy + 14,
     labelBox,
-    makeCanvasMathOpts({ isDark, align: 'right', color: '#38bdf8', fontSize: compact ? 10 : 11, weight: '600', palette: pal })
+    makeCanvasMathOpts({ isDark, align: 'right', color: tPal.p, fontSize: compact ? 10 : 11, weight: '600', palette: pal })
   );
   ctx.restore();
 
@@ -179,9 +180,8 @@ export function renderMode1Impulse(ctx, rect, state, cam, { isDark = true, hideB
   const res3d = renderImpulseLab3D(ctx, stageRect, simData, state, cam, isDark);
   if (!res3d.rendered) return { fellBack: true };
 
-  const vc = isDark
-    ? { v: '#34d399', p: '#38bdf8', f: '#fb923c', danger: '#f87171', ok: '#34d399' }
-    : { v: '#047857', p: '#0369a1', f: '#c2410c', danger: '#b91c1c', ok: '#047857' };
+  const tPal = getTikzPalette(isDark);
+  const vc = { v: tPal.v, p: tPal.p, f: tPal.f, danger: tPal.mg, ok: tPal.v };
 
   const sum = simData.summary;
   const fKn = (simData.forceMag / 1000).toFixed(0);
@@ -190,7 +190,6 @@ export function renderMode1Impulse(ctx, rect, state, cam, { isDark = true, hideB
 
   // Draw projected TikZ Stealth vector overlay + collision-guarded labels
   if (res3d.rendered) {
-    const tPal = getTikzPalette(isDark);
     drawProjectedVectorSet(ctx, res3d.vectors, tPal, { useHalo: true });
     const queue = [];
     for (const fl of (res3d.fbdLabels || [])) {

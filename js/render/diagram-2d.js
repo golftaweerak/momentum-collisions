@@ -25,12 +25,12 @@ import {
   drawTikzRightAngle,
   drawTikzPlaneSymbol
 } from '../../share/realworld/tikz-diagram-core.js?v=10';
-import { makeCanvasMathOpts } from '../core/math-render.js?v=26';
-import { WALL_PRESETS, evaluateImpulseTimeline } from '../core/physics-impulse.js?v=26';
-import { evaluateAirTrackAt, evaluateExplosionAt } from '../core/physics-collision1d.js?v=26';
-import { evaluateCollision2DAt, evaluateNewtonsCradleAt } from '../core/physics-collision2d.js?v=26';
-import { evaluateBallisticAt } from '../core/physics-ballistic.js?v=26';
-import { drawImpulseForceGraph } from './mode1-impulse.js?v=26';
+import { makeCanvasMathOpts } from '../core/math-render.js?v=27';
+import { WALL_PRESETS, evaluateImpulseTimeline } from '../core/physics-impulse.js?v=27';
+import { evaluateAirTrackAt, evaluateExplosionAt } from '../core/physics-collision1d.js?v=27';
+import { evaluateCollision2DAt, evaluateNewtonsCradleAt } from '../core/physics-collision2d.js?v=27';
+import { evaluateBallisticAt } from '../core/physics-ballistic.js?v=27';
+import { drawImpulseForceGraph } from './mode1-impulse.js?v=27';
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
@@ -133,10 +133,33 @@ function drawDiagramMode1(ctx, rect, state, tp, lPal, { compact = false, hideBot
   });
 
   if (isCrumple) {
-    // Always draw textbook TikZ helical coil spring + vertical contact plate for crumple/spring barrier
-    drawTikzCoilSpring(ctx, wallX, by, barrierFrontX + 5, by, {
-      coils: 6, amp: 9.5, lead: 7, color: tp.ink, lineWidth: 1.7
-    });
+    const eVal = sum.restitution ?? 0.15;
+    if (eVal > 0.65) {
+      drawTikzCoilSpring(ctx, wallX, by, barrierFrontX + 5, by, {
+        coils: 6, amp: 9.5, lead: 7, color: tp.ink, lineWidth: 1.7
+      });
+    } else {
+      const xStart = barrierFrontX + 5;
+      const xEnd = wallX;
+      const wBump = Math.max(8, xEnd - xStart);
+      const hBump = blockH * 0.82;
+      ctx.save();
+      ctx.fillStyle = tp.woodFill;
+      ctx.strokeStyle = tp.f;
+      ctx.lineWidth = 1.5;
+      ctx.fillRect(xStart, by - hBump * 0.5, wBump, hBump);
+      ctx.strokeRect(xStart, by - hBump * 0.5, wBump, hBump);
+      const segs = 6;
+      ctx.beginPath();
+      for (let i = 0; i <= segs; i += 1) {
+        const px = xStart + (wBump * i) / segs;
+        const py = by + (i % 2 === 0 ? -hBump * 0.34 : hBump * 0.34);
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
     ctx.save();
     ctx.fillStyle = tp.f;
     ctx.fillRect(barrierFrontX, by - blockH * 0.46, 5, blockH * 0.92);
@@ -272,13 +295,12 @@ function drawDiagramMode2(ctx, rect, state, tp, lPal, { compact = false, hideHea
     side: 'below', color: tp.ink, hatchColor: tp.hatch, depth: 11, spacing: 8
   });
 
-  // Coupler hardware matching physics (2B coil strictly inside [f1Right, f2Left]!)
+  // Coupler hardware matching physics (2B coil attached flush to Glider 1's right face!)
   if (isExp) {
     const gapPx = Math.max(0, f2Left - f1Right);
     if (gapPx > 6) {
       const springLen = Math.min(gapPx, clamp(gapPx, 18, 68));
-      const midGap = (f1Right + f2Left) * 0.5;
-      const sStart = clamp(midGap - springLen * 0.5, f1Right, f2Left - springLen);
+      const sStart = f1Right;
       const sEnd = sStart + springLen;
       drawTikzCoilSpring(ctx, sStart, yContact, sEnd, yContact, {
         coils: 5, amp: 7, lead: Math.min(6, springLen * 0.14), color: tp.ink, lineWidth: 1.55
@@ -465,8 +487,10 @@ function drawDiagramMode3A(ctx, rect, state, tp, lPal, { compact = false, hideHe
   ctx.setLineDash([]);
   ctx.restore();
 
-  const b1x = toSX(sim.x1); const b1y = toSY(sim.z1);
-  const b2x = toSX(sim.x2); const b2y = toSY(sim.z2);
+  const maxX = 3.20 - sol.radius;
+  const maxZ = 1.80 - sol.radius;
+  const b1x = toSX(clamp(sim.x1, -maxX, maxX)); const b1y = toSY(clamp(sim.z1, -maxZ, maxZ));
+  const b2x = toSX(clamp(sim.x2, -maxX, maxX)); const b2y = toSY(clamp(sim.z2, -maxZ, maxZ));
   const rPx = Math.max(11, sol.radius * sc);
   const ix = toSX(sim.contactX1 ?? sim.contactX);
   const iy = toSY(sim.contactZ1 ?? sim.contactZ);
@@ -756,13 +780,30 @@ function drawDiagramMode4(ctx, rect, state, tp, lPal, { compact = false, hideHea
       drawTikzStealthArrow(ctx, bullX + 8, restY - 12, Math.min(hitX, bullX + 54), restY - 12, { color: tp.v, lineWidth: 2.0, originDot: true });
       pushLabel(q, `u = ${sol.bulletSpeedMs.toFixed(0)} m/s`, bullX, restY - 24, { tp, lPal, color: tp.v, fontSize: 10.5, priority: 1 });
     }
-  } else if (layers.showVelocityVec !== false && Math.abs(sim.vBlock) > 0.08) {
-    const sign = sim.vBlock >= 0 ? 1 : -1;
-    const vx = sign * Math.cos(ang);
-    const vy = -sign * Math.sin(ang);
-    const vLen = clamp(Math.abs(sim.vBlock) * 14, 18, 66);
-    drawTikzStealthArrow(ctx, bx, by, bx + vx * vLen, by + vy * vLen, { color: tp.v, lineWidth: 2.0, originDot: true });
-    pushLabel(q, 'V', bx + vx * (vLen + 10), by + vy * (vLen + 10), { tp, lPal, color: tp.v, fontSize: 11, weight: '700', priority: 1 });
+    if (layers.showMomentumVec !== false && Math.abs(sim.pNow) > 0.05) {
+      const pLen = clamp(Math.abs(sim.pNow) * 7.5, 16, Math.min(62, Math.max(18, hitX - bullX)));
+      drawTikzStealthArrow(ctx, bullX + 8, restY - 36, Math.min(hitX, bullX + 8 + pLen), restY - 36, { color: tp.p, lineWidth: 2.0, originDot: true });
+      pushLabel(q, `p = ${sim.pNow.toFixed(2)}`, bullX, restY - 48, { tp, lPal, color: tp.p, fontSize: 10, priority: 2 });
+    }
+  } else {
+    if (layers.showVelocityVec !== false && Math.abs(sim.vBlock) > 0.08) {
+      const sign = sim.vBlock >= 0 ? 1 : -1;
+      const vx = sign * Math.cos(ang);
+      const vy = -sign * Math.sin(ang);
+      const vLen = clamp(Math.abs(sim.vBlock) * 14, 18, 66);
+      drawTikzStealthArrow(ctx, bx, by, bx + vx * vLen, by + vy * vLen, { color: tp.v, lineWidth: 2.0, originDot: true });
+      pushLabel(q, 'V', bx + vx * (vLen + 10), by + vy * (vLen + 10), { tp, lPal, color: tp.v, fontSize: 11, weight: '700', priority: 1 });
+    }
+    if (layers.showMomentumVec !== false && Math.abs(sim.pNow) > 0.08) {
+      const sign = sim.pNow >= 0 ? 1 : -1;
+      const vx = sign * Math.cos(ang);
+      const vy = -sign * Math.sin(ang);
+      const pLen = clamp(Math.abs(sim.pNow) * 7.5, 18, 68);
+      const pOffX = Math.sin(ang) * 16;
+      const pOffY = Math.cos(ang) * 16;
+      drawTikzStealthArrow(ctx, bx + pOffX, by + pOffY, bx + pOffX + vx * pLen, by + pOffY + vy * pLen, { color: tp.p, lineWidth: 2.0, originDot: true });
+      pushLabel(q, 'p', bx + pOffX + vx * (pLen + 10), by + pOffY + vy * (pLen + 10), { tp, lPal, color: tp.p, fontSize: 10.5, weight: '700', priority: 2 });
+    }
   }
 
   // Exact centripetal tension FBD clamped strictly below pivot!

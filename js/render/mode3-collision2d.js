@@ -5,9 +5,9 @@
 
 import { drawCleanLabel, flushCleanLabels, getCleanLabelColors } from '../../share/canvas-labels.js?v=10';
 import { getTikzPalette, drawProjectedVectorSet, drawTikzPlaneSymbol } from '../../share/realworld/tikz-diagram-core.js?v=10';
-import { makeCanvasMathOpts } from '../core/math-render.js?v=26';
-import { evaluateCollision2DAt, evaluateNewtonsCradleAt } from '../core/physics-collision2d.js?v=26';
-import { renderBilliard2DTable3D, renderNewtonsCradle3D } from './pbr-lab-engine.js?v=26';
+import { makeCanvasMathOpts } from '../core/math-render.js?v=27';
+import { evaluateCollision2DAt, evaluateNewtonsCradleAt } from '../core/physics-collision2d.js?v=27';
+import { renderBilliard2DTable3D, renderNewtonsCradle3D } from './pbr-lab-engine.js?v=27';
 
 let lastAimHandle = null;
 export function getLastBilliardAimHandle() {
@@ -146,8 +146,9 @@ export function renderMode3Collision2D(ctx, rect, state, cam, { isDark = true } 
     }
     if (res.anchors.b1) q.push({ text: `m1 (${sol.m1.toFixed(1)} kg)`, sx: res.anchors.b1.sx, sy: res.anchors.b1.sy - 8, priority: 1, opts: makeCanvasMathOpts({ isDark, tier: 'primary', haloWidth: 3.6, fontSize: 11, palette: pal }) });
     if (res.anchors.b2) q.push({ text: `m2 (${sol.m2.toFixed(1)} kg)`, sx: res.anchors.b2.sx, sy: res.anchors.b2.sy - 8, priority: 1, opts: makeCanvasMathOpts({ isDark, tier: 'primary', haloWidth: 3.6, fontSize: 11, palette: pal }) });
-    if (res.anchors.contact && sol.isRightAngle && sim.phase === 'after') {
-      q.push({ text: '90.0°', sx: res.anchors.contact.sx, sy: res.anchors.contact.sy - 14, priority: 1, opts: { isDark, color: vc.angle, haloWidth: 3.6, fontSize: 13, weight: '700', palette: pal } });
+    if (res.anchors.contact && sim.phase === 'after' && sol.speed1 > 0.05 && sol.speed2 > 0.05) {
+      const angLabel = sol.isRightAngle ? '90.0°' : `${sol.sepAngleDeg.toFixed(1)}°`;
+      q.push({ text: angLabel, sx: res.anchors.contact.sx, sy: res.anchors.contact.sy - 14, priority: 1, opts: { isDark, color: vc.angle, haloWidth: 3.6, fontSize: 13, weight: '700', palette: pal } });
     }
     const liveV1 = Math.hypot(sim.v1x, sim.v1z);
     const liveV2 = Math.hypot(sim.v2x, sim.v2z);

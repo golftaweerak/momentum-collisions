@@ -35,6 +35,7 @@ import { renderMode1Impulse } from '../js/render/mode1-impulse.js';
 import { renderMode2Collision1D } from '../js/render/mode2-collision1d.js';
 import { renderMode3Collision2D } from '../js/render/mode3-collision2d.js';
 import { renderMode4Ballistic } from '../js/render/mode4-ballistic.js';
+import { computeBallisticLaserEndX } from '../js/render/pbr-lab-engine.js';
 import { renderConservationBarsOnCanvas, renderMiniChart } from '../js/render/mini-chart.js';
 import { renderModeDiagram2D } from '../js/render/diagram-2d.js';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -287,7 +288,7 @@ test('Hygiene: Zero Emoji, Night-Vision Policy, PMREMGenerator, matchMedia Split
     ? path.join(ROOT, 'share', 'sw-core.js')
     : path.resolve(ROOT, '..', '..', 'share', 'sw-core.js');
   const swCore = fs.readFileSync(swCorePath, 'utf8');
-  assert.match(sw, /CACHE_NAME\s*=\s*'momentum-collisions-v26'/);
+  assert.match(sw, /CACHE_NAME\s*=\s*'momentum-collisions-v27'/);
   assert.match(sw, /sw-core\.js/);
   assert.match(swCore, /physics-lab-core\.js/);
   assert.match(swCore, /tikz-diagram-core\.js/);
@@ -369,7 +370,7 @@ test('Golden UX v18: Glossary terms, Mission Solve Lock, Progressive Disclosure 
     const src = fs.readFileSync(f, 'utf8');
     const relImports = [...src.matchAll(/from\s+['"](\.\.?\/(?:core\/|render\/)?[a-z0-9\-]+\.js(?:\?v=\d+)?)['"]/gi)];
     for (const m of relImports) {
-      assert.ok(m[1].endsWith('?v=26'), `Split/stale import ${m[1]} in ${path.relative(ROOT, f)}`);
+      assert.ok(m[1].endsWith('?v=27'), `Split/stale import ${m[1]} in ${path.relative(ROOT, f)}`);
     }
   }
   // Zero pre-satisfied missions at initialState (0/8)
@@ -750,4 +751,49 @@ test('v24 Ship-Audit: 1D/2D restitution copy, reduced mass μ, b=0 & ballistic h
   assert.match(html, /id="mcDockStatus">Δt 0\.04 s • F<sub>max<\/sub> 862\.5 kN</);
   assert.match(appSrc, /F<sub>max<\/sub> \$\{\(tl\.summary\.fMaxMag \/ 1000\)\.toFixed\(1\)\}/);
   assert.match(html, /ลูกตุ้มขีปนศาสตร์ \(ลูกตุ้มบัลลิสติก \/ กระสุนฝังเป้าไม้\)/);
+});
+
+test('v27 Fixes: Mode 4 laser forward direction, Light Mode palette safety, crumple/saddle/ruler geometry', () => {
+  // 1) Mode 4 laser always shoots forward beyond wood block even at L = 3.0 m, θ > 52° up to 90°
+  const visRopeL = Math.min(2.55, Math.max(1.0, 3.0 * 1.25));
+  const pivotX = 0.35;
+  for (const deg of [0, 30, 52, 65, 80, 90]) {
+    const bx = pivotX + Math.sin((deg * Math.PI) / 180) * visRopeL;
+    const endX = computeBallisticLaserEndX(bx, 2.35);
+    assert.ok(endX > bx + 0.30, `Laser shot backwards or too short at L=3.0m, theta=${deg}°: bx=${bx}, endX=${endX}`);
+  }
+
+  // 2) Light Mode palette safety: no hardcoded dark-mode neon hex colors in mode1-impulse.js / mode4-ballistic.js
+  const neonHexRe = /#(?:38bdf8|34d399|f87171|f59e0b|f97316|10b981|fb923c|fbbf24|fef08a)/i;
+  const m1Src = fs.readFileSync(path.join(ROOT, 'js', 'render', 'mode1-impulse.js'), 'utf8');
+  const m4Src = fs.readFileSync(path.join(ROOT, 'js', 'render', 'mode4-ballistic.js'), 'utf8');
+  assert.equal(neonHexRe.test(m1Src), false, 'mode1-impulse.js must use getTikzPalette(isDark) instead of hardcoded neon hex colors');
+  assert.equal(neonHexRe.test(m4Src), false, 'mode4-ballistic.js must use getTikzPalette(isDark) instead of hardcoded neon hex colors');
+
+  // 3) Mode 1 crumple plateMid hidden & emissiveIntensity <= 0.40; rulers use MeshStandardMaterial
+  const pbrSrc = fs.readFileSync(path.join(ROOT, 'js', 'render', 'pbr-lab-engine.js'), 'utf8');
+  assert.match(pbrSrc, /s\.plateMid\.visible\s*=\s*isElasticSpring;/);
+  assert.match(pbrSrc, /clamp\(simData\.deformFrac\s*\*\s*0\.40,\s*0,\s*0\.40\)/);
+  assert.match(pbrSrc, /barrelMountFlange/);
+  assert.match(pbrSrc, /barrelPedestalRear/);
+  assert.match(pbrSrc, /barrelPedestalFront/);
+  assert.match(pbrSrc, /gliderProfile/);
+  assert.match(pbrSrc, /fin\.position\.set\(0,\s*0\.41,\s*-0\.30\)/);
+  assert.match(pbrSrc, /s\.midCoil\.mesh\.position\.x\s*=\s*f1Right;/);
+  assert.equal(/MeshBasicMaterial\(\{\s*map:\s*makeHighResRulerTexture/.test(pbrSrc), false, '3D rulers must use MeshStandardMaterial, not unlit MeshBasicMaterial');
+
+  // 4) 2D Diagram checks: crumple block vs spring, Mode 4 p vector, Mode 3A bounds clamp
+  const d2Src = fs.readFileSync(path.join(ROOT, 'js', 'render', 'diagram-2d.js'), 'utf8');
+  assert.match(d2Src, /eVal\s*>\s*0\.65/);
+  assert.match(d2Src, /const sStart = f1Right;/);
+  assert.match(d2Src, /toSX\(clamp\(sim\.x1,\s*-maxX,\s*maxX\)\)/);
+
+  // Smoke render Mode 4 2D diagram with momentum vector enabled in Light Mode
+  const ctx = makeMockCtx();
+  renderModeDiagram2D(ctx, { x: 0, y: 0, w: 720, h: 460 }, {
+    activeMode: 'mode4', mode4SubView: '4A',
+    bulletMassG: 20, blockMassKg: 1.98, bulletSpeedMs: 300, pendulumLenM: 3.0, simTime4: 0.9,
+    layers: { showVelocityVec: true, showMomentumVec: true }
+  }, { isDark: false });
+  assert.equal(ctx.counts.roundRect, 0);
 });

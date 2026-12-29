@@ -5,11 +5,12 @@
 
 import { drawCleanLabel, flushCleanLabels, getCleanLabelColors } from '../../share/canvas-labels.js?v=10';
 import { getTikzPalette, drawProjectedVectorSet } from '../../share/realworld/tikz-diagram-core.js?v=10';
-import { makeCanvasMathOpts } from '../core/math-render.js?v=26';
-import { evaluateBallisticAt } from '../core/physics-ballistic.js?v=26';
-import { renderBallisticPendulum3D } from './pbr-lab-engine.js?v=26';
+import { makeCanvasMathOpts } from '../core/math-render.js?v=27';
+import { evaluateBallisticAt } from '../core/physics-ballistic.js?v=27';
+import { renderBallisticPendulum3D } from './pbr-lab-engine.js?v=27';
 
 export function drawBallisticDiagnosticPanel(ctx, panelRect, sim, { isDark = true, pal = getCleanLabelColors(isDark), compact = false } = {}) {
+  const tPal = getTikzPalette(isDark);
   const sol = sim.solution;
   const px = panelRect.x;
   const py = panelRect.y;
@@ -33,37 +34,38 @@ export function drawBallisticDiagnosticPanel(ctx, panelRect, sim, { isDark = tru
   const midX = bx + barMaxW * 0.5;
   const pSignedFrac = Math.max(-1, Math.min(1, sim.pNow / Math.max(1e-6, sol.pInitial)));
   const pDrawW = Math.abs(pSignedFrac) * (barMaxW * 0.5);
-  ctx.fillStyle = '#38bdf8';
+  ctx.fillStyle = tPal.p;
   ctx.fillRect(pSignedFrac >= 0 ? midX : midX - pDrawW, y0, pDrawW, bh);
-  ctx.fillStyle = isDark ? '#f8fafc' : '#0f172a';
+  ctx.fillStyle = tPal.ink;
   ctx.fillRect(midX - 0.75, y0 - 2, 1.5, bh + 4);
   drawCleanLabel(ctx, compact ? 'p' : 'โมเมนตัม p', bx - 8, y0 + 5, labelBox, makeCanvasMathOpts({ isDark, align: 'right', tier: 'primary', fontSize: compact ? 10 : 11, palette: pal }));
-  drawCleanLabel(ctx, `${sim.pNow >= 0 ? '+' : ''}${sim.pNow.toFixed(2)}`, bx + barMaxW + 6, y0 + 5, labelBox, makeCanvasMathOpts({ isDark, align: 'left', color: '#38bdf8', fontSize: compact ? 10 : 11, weight: '600', palette: pal }));
+  drawCleanLabel(ctx, `${sim.pNow >= 0 ? '+' : ''}${sim.pNow.toFixed(2)}`, bx + barMaxW + 6, y0 + 5, labelBox, makeCanvasMathOpts({ isDark, align: 'left', color: tPal.p, fontSize: compact ? 10 : 11, weight: '600', palette: pal }));
 
   const mechDenom = sim.phase === 'flight' ? Math.max(1e-6, sol.ekBefore) : Math.max(1e-6, sol.ekAfterEmbed);
   const ekFrac = Math.max(0, Math.min(1, sim.ekNow / mechDenom));
   const epFrac = Math.max(0, Math.min(1 - ekFrac, sim.epNow / mechDenom));
   ctx.fillStyle = isDark ? 'rgba(30, 41, 59, 0.8)' : 'rgba(148, 163, 184, 0.35)';
   ctx.fillRect(bx, y0 + 20, barMaxW, bh);
-  ctx.fillStyle = '#f59e0b';
+  ctx.fillStyle = tPal.ek;
   ctx.fillRect(bx, y0 + 20, barMaxW * ekFrac, bh);
-  ctx.fillStyle = '#10b981';
+  ctx.fillStyle = tPal.ep;
   ctx.fillRect(bx + barMaxW * ekFrac, y0 + 20, barMaxW * epFrac, bh);
   drawCleanLabel(ctx, 'Ek + Ep', bx - 8, y0 + 25, labelBox, makeCanvasMathOpts({ isDark, align: 'right', tier: 'primary', fontSize: compact ? 10 : 11, palette: pal }));
-  drawCleanLabel(ctx, `${sim.ekNow.toFixed(1)} + ${sim.epNow.toFixed(1)} J`, bx + barMaxW + 6, y0 + 25, labelBox, makeCanvasMathOpts({ isDark, align: 'left', color: '#f59e0b', fontSize: compact ? 10 : 11, weight: '600', palette: pal }));
+  drawCleanLabel(ctx, `${sim.ekNow.toFixed(1)} + ${sim.epNow.toFixed(1)} J`, bx + barMaxW + 6, y0 + 25, labelBox, makeCanvasMathOpts({ isDark, align: 'left', color: tPal.ek, fontSize: compact ? 10 : 11, weight: '600', palette: pal }));
 
   const heatPct = (sim.heatJ / Math.max(1e-6, sol.ekBefore)) * 100;
   ctx.fillStyle = isDark ? 'rgba(30, 41, 59, 0.8)' : 'rgba(148, 163, 184, 0.35)';
   ctx.fillRect(bx, y0 + 40, barMaxW, bh);
-  ctx.fillStyle = '#f97316';
+  ctx.fillStyle = tPal.eth;
   ctx.fillRect(bx, y0 + 40, barMaxW * Math.max(0, Math.min(1, heatPct / 100)), bh);
   drawCleanLabel(ctx, compact ? 'ความร้อน Q' : 'ความร้อน Q', bx - 8, y0 + 45, labelBox, makeCanvasMathOpts({ isDark, align: 'right', tier: 'primary', fontSize: compact ? 10 : 11, palette: pal }));
-  drawCleanLabel(ctx, `${heatPct.toFixed(1)}%`, bx + barMaxW + 6, y0 + 45, labelBox, makeCanvasMathOpts({ isDark, align: 'left', color: '#f97316', fontSize: compact ? 10 : 11, weight: '600', palette: pal }));
+  drawCleanLabel(ctx, `${heatPct.toFixed(1)}%`, bx + barMaxW + 6, y0 + 45, labelBox, makeCanvasMathOpts({ isDark, align: 'left', color: tPal.eth, fontSize: compact ? 10 : 11, weight: '600', palette: pal }));
   ctx.restore();
 }
 
 export function renderMode4Ballistic(ctx, rect, state, cam, { isDark = true, hideBottomPanel = false, compact = false } = {}) {
   const pal = getCleanLabelColors(isDark);
+  const tPal = getTikzPalette(isDark);
   const isDiag = state.mode4SubView === '4B' && !hideBottomPanel;
   const tSec = state.simTime4 ?? 0;
 
@@ -85,7 +87,6 @@ export function renderMode4Ballistic(ctx, rect, state, cam, { isDark = true, hid
   if (!res.rendered) return { fellBack: true };
 
   if (res.rendered) {
-    const tPal = getTikzPalette(isDark);
     drawProjectedVectorSet(ctx, res.vectors, tPal, { useHalo: true });
     const q = [];
     for (const fl of (res.fbdLabels || [])) {
@@ -106,7 +107,7 @@ export function renderMode4Ballistic(ctx, rect, state, cam, { isDark = true, hid
         sx: res.anchors.bullet.sx,
         sy: res.anchors.bullet.sy - 8,
         priority: 1,
-        opts: makeCanvasMathOpts({ isDark, color: '#f59e0b', fontSize: 11, weight: '600', palette: pal })
+        opts: makeCanvasMathOpts({ isDark, color: tPal.ek, fontSize: 11, weight: '600', palette: pal })
       });
     }
     if (res.anchors.heightRef && res.anchors.baseRef && sim.heightM > 0.01) {
@@ -116,7 +117,7 @@ export function renderMode4Ballistic(ctx, rect, state, cam, { isDark = true, hid
         sx: res.anchors.heightRef.sx + 10,
         sy: midY,
         priority: 1,
-        opts: makeCanvasMathOpts({ isDark, align: 'left', color: '#38bdf8', fontSize: 12, weight: '700', palette: pal })
+        opts: makeCanvasMathOpts({ isDark, align: 'left', color: tPal.p, fontSize: 12, weight: '700', palette: pal })
       });
     }
     if (sim.phase !== 'flight' && res.anchors.vTip && state.layers?.showVelocityVec !== false) {
@@ -125,7 +126,7 @@ export function renderMode4Ballistic(ctx, rect, state, cam, { isDark = true, hid
         sx: res.anchors.vTip.sx,
         sy: res.anchors.vTip.sy + 12,
         priority: 2,
-        opts: makeCanvasMathOpts({ isDark, color: '#34d399', fontSize: 11, weight: '600', palette: pal })
+        opts: makeCanvasMathOpts({ isDark, color: tPal.v, fontSize: 11, weight: '600', palette: pal })
       });
     }
     if (sim.phase !== 'flight' && res.anchors.pTip && state.layers?.showMomentumVec !== false) {
@@ -134,7 +135,7 @@ export function renderMode4Ballistic(ctx, rect, state, cam, { isDark = true, hid
         sx: res.anchors.pTip.sx,
         sy: res.anchors.pTip.sy - 12,
         priority: 2,
-        opts: makeCanvasMathOpts({ isDark, color: '#38bdf8', fontSize: 11, weight: '600', palette: pal })
+        opts: makeCanvasMathOpts({ isDark, color: tPal.p, fontSize: 11, weight: '600', palette: pal })
       });
     }
     const labelBounds = { minX: stageRect.x + 12, maxX: stageRect.x + stageRect.w - 12, minY: stageRect.y + 34, maxY: stageRect.y + stageRect.h - 10 };
@@ -158,7 +159,7 @@ export function renderMode4Ballistic(ctx, rect, state, cam, { isDark = true, hid
     rect.x + 14,
     rect.y + 18,
     rect,
-    makeCanvasMathOpts({ isDark, align: 'left', color: sol.exceedsHorizontal ? '#f59e0b' : (sim.phase === 'embed' ? '#f97316' : '#38bdf8'), fontSize: isNarrow ? 10.5 : 12, weight: '600', palette: pal })
+    makeCanvasMathOpts({ isDark, align: 'left', color: sol.exceedsHorizontal ? tPal.ek : (sim.phase === 'embed' ? tPal.eth : tPal.p), fontSize: isNarrow ? 10.5 : 12, weight: '600', palette: pal })
   );
 
   // 4B: 2-Stage Conservation Diagnostic Panel
