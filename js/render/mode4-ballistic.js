@@ -5,9 +5,9 @@
 
 import { drawCleanLabel, flushCleanLabels, getCleanLabelColors } from '../../share/canvas-labels.js?v=10';
 import { getTikzPalette, drawProjectedVectorSet } from '../../share/realworld/tikz-diagram-core.js?v=10';
-import { makeCanvasMathOpts } from '../core/math-render.js?v=35';
-import { evaluateBallisticAt } from '../core/physics-ballistic.js?v=35';
-import { renderBallisticPendulum3D } from './pbr-lab-engine.js?v=35';
+import { makeCanvasMathOpts } from '../core/math-render.js?v=36';
+import { evaluateBallisticAt } from '../core/physics-ballistic.js?v=36';
+import { renderBallisticPendulum3D } from './pbr-lab-engine.js?v=36';
 
 export function drawBallisticDiagnosticPanel(ctx, panelRect, sim, { isDark = true, pal = getCleanLabelColors(isDark), compact = false } = {}) {
   const tPal = getTikzPalette(isDark);
