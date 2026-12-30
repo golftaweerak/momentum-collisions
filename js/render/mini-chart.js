@@ -12,10 +12,10 @@
  *        - Mode 4: h(u) parabola + current dot + h = L slack limit
  */
 
-import { WALL_PRESETS, evaluateImpulseTimeline, sampleForceCurve } from '../core/physics-impulse.js?v=38';
-import { solveCollision1D, evaluateAirTrackAt, evaluateExplosionAt } from '../core/physics-collision1d.js?v=38';
-import { solveCollision2D, evaluateCollision2DAt, solveNewtonsCradle } from '../core/physics-collision2d.js?v=38';
-import { solveBallisticPendulum, evaluateBallisticAt } from '../core/physics-ballistic.js?v=38';
+import { WALL_PRESETS, evaluateImpulseTimeline, sampleForceCurve } from '../core/physics-impulse.js?v=39';
+import { solveCollision1D, evaluateAirTrackAt, evaluateExplosionAt } from '../core/physics-collision1d.js?v=39';
+import { solveCollision2D, evaluateCollision2DAt, solveNewtonsCradle } from '../core/physics-collision2d.js?v=39';
+import { solveBallisticPendulum, evaluateBallisticAt } from '../core/physics-ballistic.js?v=39';
 
 function prepCanvas(canvas) {
   if (!canvas) return null;
@@ -119,7 +119,7 @@ function computeConservationSnapshot(state) {
     const pRef = Math.max(1e-6, Math.abs(sol.pBefore));
     const eRef = Math.max(1e-6, sol.ekBefore);
     return {
-      title: 'อนุรักษ์สด: การชน 1 มิติ',
+      title: 'สถานะอนุรักษ์: การชน 1 มิติ',
       bipolarP: false,
       pFrac: Math.abs(sol.pBefore) > 1e-6 ? Math.abs(sim.pTotal) / pRef : 1,
       pText: `${sim.pTotal.toFixed(1)} kg·m/s`,
@@ -142,7 +142,7 @@ function computeConservationSnapshot(state) {
     const ekRatio = sol.ekRatioPct / 100;
     const scaleMax = Math.max(1.0, ekRatio > 1 ? Math.max(2.0, ekRatio) : 1.0);
     return {
-      title: 'อนุรักษ์สด: เปลลูกตุ้มนิวตัน',
+      title: 'สถานะอนุรักษ์: เปลลูกตุ้มนิวตัน',
       bipolarP: false,
       pFrac: 1.0,
       pText: '100%',
@@ -172,7 +172,7 @@ function computeConservationSnapshot(state) {
     const pRef = Math.max(1e-6, Math.abs(sol.pBeforeX));
     const eRef = Math.max(1e-6, sol.ekBefore);
     return {
-      title: 'อนุรักษ์สด: ชนแฉลบ 2 มิติ',
+      title: 'สถานะอนุรักษ์: ชนแฉลบ 2 มิติ',
       bipolarP: false,
       pFrac: pMag / pRef,
       pText: `${pMag.toFixed(2)} kg·m/s`,

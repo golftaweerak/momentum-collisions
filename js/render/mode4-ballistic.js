@@ -3,11 +3,11 @@
  * Frameless drawCleanLabel + flushCleanLabels + textbook italic math typography.
  */
 
-import { drawCleanLabel, flushCleanLabels, getCleanLabelColors } from '../../share/canvas-labels.js?v=12';
-import { getTikzPalette, drawProjectedVectorSet } from '../../share/realworld/tikz-diagram-core.js?v=12';
-import { makeCanvasMathOpts } from '../core/math-render.js?v=38';
-import { evaluateBallisticAt } from '../core/physics-ballistic.js?v=38';
-import { renderBallisticPendulum3D } from './pbr-lab-engine.js?v=38';
+import { drawCleanLabel, flushCleanLabels, getCleanLabelColors } from '../../share/canvas-labels.js?v=13';
+import { getTikzPalette, drawProjectedVectorSet } from '../../share/realworld/tikz-diagram-core.js?v=13';
+import { makeCanvasMathOpts } from '../core/math-render.js?v=39';
+import { evaluateBallisticAt } from '../core/physics-ballistic.js?v=39';
+import { renderBallisticPendulum3D } from './pbr-lab-engine.js?v=39';
 
 export function drawBallisticDiagnosticPanel(ctx, panelRect, sim, { isDark = true, pal = getCleanLabelColors(isDark), compact = false } = {}) {
   const tPal = getTikzPalette(isDark);

@@ -3,11 +3,11 @@
  * Frameless drawCleanLabel + flushCleanLabels + textbook italic math typography.
  */
 
-import { drawCleanLabel, flushCleanLabels, getCleanLabelColors } from '../../share/canvas-labels.js?v=12';
-import { getTikzPalette, drawProjectedVectorSet } from '../../share/realworld/tikz-diagram-core.js?v=12';
-import { makeCanvasMathOpts } from '../core/math-render.js?v=38';
-import { evaluateAirTrackAt, evaluateExplosionAt } from '../core/physics-collision1d.js?v=38';
-import { renderAirTrack3D } from './pbr-lab-engine.js?v=38';
+import { drawCleanLabel, flushCleanLabels, getCleanLabelColors } from '../../share/canvas-labels.js?v=13';
+import { getTikzPalette, drawProjectedVectorSet } from '../../share/realworld/tikz-diagram-core.js?v=13';
+import { makeCanvasMathOpts } from '../core/math-render.js?v=39';
+import { evaluateAirTrackAt, evaluateExplosionAt } from '../core/physics-collision1d.js?v=39';
+import { renderAirTrack3D } from './pbr-lab-engine.js?v=39';
 
 function drawDualConservationBars(ctx, rect, { pRatio, ekRatio, pLabel, ekLabel, isDark, pal, shiftRight = false, bipolarZero = false, pColor = '#38bdf8', ekColor = '#f59e0b' }) {
   const barW = Math.min(240, rect.w * 0.36);
