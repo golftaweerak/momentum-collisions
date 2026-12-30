@@ -5,13 +5,13 @@
  * Mode 3A aim-line drag, 8 Missions, 10 Scenarios, Split 50:50 & Offline PWA.
  */
 
-import { WALL_PRESETS, computeImpulseSummary, evaluateImpulseTimeline } from './core/physics-impulse.js?v=29';
-import { PRESETS_1D, solveCollision1D, evaluateAirTrackAt, solveExplosion1D } from './core/physics-collision1d.js?v=29';
-import { solveCollision2D, evaluateCollision2DAt, solveNewtonsCradle } from './core/physics-collision2d.js?v=29';
-import { solveBallisticPendulum, evaluateBallisticAt } from './core/physics-ballistic.js?v=29';
-import { QUICK_SCENARIOS, getActiveParamSubview, computeDynamicMechanismSummary, MC_BRIDGE_SCHEMA } from './core/scenarios.js?v=29';
-import { LAB_MISSIONS, GLOSSARY_TERMS, canUnlockMissionSolve, evaluateMission } from './core/missions.js?v=29';
-import { renderOfflineStaticMath, renderOfflineMixedHtml, renderOfflineTexToHtml } from './core/math-render.js?v=29';
+import { WALL_PRESETS, computeImpulseSummary, evaluateImpulseTimeline } from './core/physics-impulse.js?v=30';
+import { PRESETS_1D, solveCollision1D, evaluateAirTrackAt, solveExplosion1D } from './core/physics-collision1d.js?v=30';
+import { solveCollision2D, evaluateCollision2DAt, solveNewtonsCradle } from './core/physics-collision2d.js?v=30';
+import { solveBallisticPendulum, evaluateBallisticAt } from './core/physics-ballistic.js?v=30';
+import { QUICK_SCENARIOS, getActiveParamSubview, computeDynamicMechanismSummary, MC_BRIDGE_SCHEMA } from './core/scenarios.js?v=30';
+import { LAB_MISSIONS, GLOSSARY_TERMS, canUnlockMissionSolve, evaluateMission } from './core/missions.js?v=30';
+import { renderOfflineStaticMath, renderOfflineMixedHtml, renderOfflineTexToHtml } from './core/math-render.js?v=30';
 import { drawStaticBackdrop, getDefaultPhysicsLayers } from '../share/realworld/physics-lab-core.js?v=10';
 import { G_DEFAULT } from '../share/realworld/physics-solvers.js?v=10';
 import { parseSimBridgeParams } from '../share/sim-bridge.js?v=10';
@@ -26,14 +26,14 @@ import {
   recordSimInteract,
   bindSimInteractListeners
 } from '../share/sim-gamification.js?v=10';
-import { renderMode1Impulse, getLastImpulseScrubberRect, drawImpulseForceGraph } from './render/mode1-impulse.js?v=29';
-import { renderMode2Collision1D } from './render/mode2-collision1d.js?v=29';
-import { renderMode3Collision2D, getLastBilliardAimHandle } from './render/mode3-collision2d.js?v=29';
-import { renderMode4Ballistic, drawBallisticDiagnosticPanel } from './render/mode4-ballistic.js?v=29';
-import { renderModeDiagram2D, getLastDiagramAimHandle } from './render/diagram-2d.js?v=29';
-import { renderLiveCharts } from './render/charts.js?v=29';
-import { renderMiniChart } from './render/mini-chart.js?v=29';
-import { disposeMomentumLab3D } from './render/pbr-lab-engine.js?v=29';
+import { renderMode1Impulse, getLastImpulseScrubberRect, drawImpulseForceGraph } from './render/mode1-impulse.js?v=30';
+import { renderMode2Collision1D } from './render/mode2-collision1d.js?v=30';
+import { renderMode3Collision2D, getLastBilliardAimHandle } from './render/mode3-collision2d.js?v=30';
+import { renderMode4Ballistic, drawBallisticDiagnosticPanel } from './render/mode4-ballistic.js?v=30';
+import { renderModeDiagram2D, getLastDiagramAimHandle } from './render/diagram-2d.js?v=30';
+import { renderLiveCharts } from './render/charts.js?v=30';
+import { renderMiniChart } from './render/mini-chart.js?v=30';
+import { disposeMomentumLab3D } from './render/pbr-lab-engine.js?v=30';
 import { drawCleanLabel, getCleanLabelColors } from '../share/canvas-labels.js?v=10';
 
 const TIP_KEY = 'mc_tip_dismissed_v1';
@@ -1495,4 +1495,6 @@ export function initMomentumCollisionsApp({ initAuroraSidebar, toggleColorMode }
   updateHudAndReadouts();
   drawCurrent();
   sharedControls.notifyReady(getActiveParamSubview(state));
+  document.fonts?.ready?.then(() => drawCurrent()).catch(() => {});
+  window.addEventListener('gg-fonts-ready', () => drawCurrent(), { once: true });
 }
