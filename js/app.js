@@ -5,17 +5,17 @@
  * Mode 3A aim-line drag, 8 Missions, 10 Scenarios, Split 50:50 & Offline PWA.
  */
 
-import { WALL_PRESETS, computeImpulseSummary, evaluateImpulseTimeline } from './core/physics-impulse.js?v=30';
-import { PRESETS_1D, solveCollision1D, evaluateAirTrackAt, solveExplosion1D } from './core/physics-collision1d.js?v=30';
-import { solveCollision2D, evaluateCollision2DAt, solveNewtonsCradle } from './core/physics-collision2d.js?v=30';
-import { solveBallisticPendulum, evaluateBallisticAt } from './core/physics-ballistic.js?v=30';
-import { QUICK_SCENARIOS, getActiveParamSubview, computeDynamicMechanismSummary, MC_BRIDGE_SCHEMA } from './core/scenarios.js?v=30';
-import { LAB_MISSIONS, GLOSSARY_TERMS, canUnlockMissionSolve, evaluateMission } from './core/missions.js?v=30';
-import { renderOfflineStaticMath, renderOfflineMixedHtml, renderOfflineTexToHtml } from './core/math-render.js?v=30';
+import { WALL_PRESETS, computeImpulseSummary, evaluateImpulseTimeline } from './core/physics-impulse.js?v=31';
+import { PRESETS_1D, solveCollision1D, evaluateAirTrackAt, solveExplosion1D } from './core/physics-collision1d.js?v=31';
+import { solveCollision2D, evaluateCollision2DAt, solveNewtonsCradle } from './core/physics-collision2d.js?v=31';
+import { solveBallisticPendulum, evaluateBallisticAt } from './core/physics-ballistic.js?v=31';
+import { QUICK_SCENARIOS, getActiveParamSubview, computeDynamicMechanismSummary, MC_BRIDGE_SCHEMA } from './core/scenarios.js?v=31';
+import { LAB_MISSIONS, GLOSSARY_TERMS, canUnlockMissionSolve, evaluateMission } from './core/missions.js?v=31';
+import { renderOfflineStaticMath, renderOfflineMixedHtml, renderOfflineTexToHtml } from './core/math-render.js?v=31';
 import { drawStaticBackdrop, getDefaultPhysicsLayers } from '../share/realworld/physics-lab-core.js?v=10';
 import { G_DEFAULT } from '../share/realworld/physics-solvers.js?v=10';
 import { parseSimBridgeParams } from '../share/sim-bridge.js?v=10';
-import { attachSharedLabControls, initPhysicsGoldenUx } from '../share/physics-lab-shell.js?v=10';
+import { attachSharedLabControls, initPhysicsGoldenUx, syncCameraHintTip } from '../share/physics-lab-shell.js?v=10';
 import { applyExternalThemeSync } from '../share/aurora-sidebar.js?v=10';
 import {
   registerLabMissions,
@@ -26,14 +26,14 @@ import {
   recordSimInteract,
   bindSimInteractListeners
 } from '../share/sim-gamification.js?v=10';
-import { renderMode1Impulse, getLastImpulseScrubberRect, drawImpulseForceGraph } from './render/mode1-impulse.js?v=30';
-import { renderMode2Collision1D } from './render/mode2-collision1d.js?v=30';
-import { renderMode3Collision2D, getLastBilliardAimHandle } from './render/mode3-collision2d.js?v=30';
-import { renderMode4Ballistic, drawBallisticDiagnosticPanel } from './render/mode4-ballistic.js?v=30';
-import { renderModeDiagram2D, getLastDiagramAimHandle } from './render/diagram-2d.js?v=30';
-import { renderLiveCharts } from './render/charts.js?v=30';
-import { renderMiniChart } from './render/mini-chart.js?v=30';
-import { disposeMomentumLab3D } from './render/pbr-lab-engine.js?v=30';
+import { renderMode1Impulse, getLastImpulseScrubberRect, drawImpulseForceGraph } from './render/mode1-impulse.js?v=31';
+import { renderMode2Collision1D } from './render/mode2-collision1d.js?v=31';
+import { renderMode3Collision2D, getLastBilliardAimHandle } from './render/mode3-collision2d.js?v=31';
+import { renderMode4Ballistic, drawBallisticDiagnosticPanel } from './render/mode4-ballistic.js?v=31';
+import { renderModeDiagram2D, getLastDiagramAimHandle } from './render/diagram-2d.js?v=31';
+import { renderLiveCharts } from './render/charts.js?v=31';
+import { renderMiniChart } from './render/mini-chart.js?v=31';
+import { disposeMomentumLab3D } from './render/pbr-lab-engine.js?v=31';
 import { drawCleanLabel, getCleanLabelColors } from '../share/canvas-labels.js?v=10';
 
 const TIP_KEY = 'mc_tip_dismissed_v1';
@@ -292,6 +292,8 @@ export function initMomentumCollisionsApp({ initAuroraSidebar, toggleColorMode }
     const exportPngBtn = document.getElementById('btnExportDiagramPng');
     if (exportPngBtn) exportPngBtn.hidden = state.viewMode === '3d';
     syncTouchPolicy();
+    syncCameraHintTip({ state, fellBack: fellBackToDiagram });
+    renderSubViewBar();
   }
 
   function syncMiniChartUi() {
@@ -364,7 +366,12 @@ export function initMomentumCollisionsApp({ initAuroraSidebar, toggleColorMode }
     canvas.width = Math.round(w * dpr);
     canvas.height = Math.round(h * dpr);
     const topEl = document.querySelector('.pl-stage-top');
-    const topH = topEl ? Math.round(topEl.getBoundingClientRect().height + 14) : 54;
+    let topH = topEl ? Math.round(topEl.getBoundingClientRect().height + 14) : 54;
+    const fbNotice = document.getElementById('plWebglFallbackNotice');
+    if (fbNotice && !fbNotice.hidden) {
+      const fbBot = fbNotice.getBoundingClientRect().bottom - (panelStage ? panelStage.getBoundingClientRect().top : 0);
+      topH = Math.max(topH, Math.ceil(fbBot) + 8);
+    }
     metrics.topSafe = Math.max(48, topH);
     if (window.innerWidth <= 1099 && window.innerHeight >= 541 && document.body.classList.contains('gg-sidebar-open')) {
       metrics.bottomSafe = 8;
@@ -372,7 +379,14 @@ export function initMomentumCollisionsApp({ initAuroraSidebar, toggleColorMode }
       const dockEl = document.getElementById('mcControlDock');
       const dockTop = dockEl ? dockEl.getBoundingClientRect().top : window.innerHeight - 58;
       const stageBot = panelStage ? panelStage.getBoundingClientRect().bottom : window.innerHeight;
-      metrics.bottomSafe = Math.max(58, Math.round(stageBot - dockTop) + 8);
+      let bottomSafe = Math.max(58, Math.round(stageBot - dockTop) + 8);
+      if (missionHud && !missionHud.hidden) {
+        const mRect = missionHud.getBoundingClientRect();
+        if (mRect.height > 0) {
+          bottomSafe = Math.max(bottomSafe, Math.min(Math.round(h * 0.42), Math.ceil(stageBot - mRect.top) + 12));
+        }
+      }
+      metrics.bottomSafe = bottomSafe;
     }
     return metrics;
   }
@@ -537,7 +551,9 @@ export function initMomentumCollisionsApp({ initAuroraSidebar, toggleColorMode }
       btn.className = `pl-chip-btn${activeKey === item.key ? ' is-active' : ''}`;
       btn.setAttribute('data-subview', item.key);
       btn.setAttribute('aria-pressed', String(activeKey === item.key));
-      btn.textContent = item.label;
+      btn.textContent = (state.viewMode === 'diagram' || fellBackToDiagram)
+        ? item.label.replace(/\s*3D$/i, '')
+        : item.label;
       btn.addEventListener('click', () => {
         if (state.activeMode === 'mode1') state.mode1SubView = item.key;
         else if (state.activeMode === 'mode2') {
@@ -1436,6 +1452,8 @@ export function initMomentumCollisionsApp({ initAuroraSidebar, toggleColorMode }
     if (!dragMode) return;
     dragMode = null;
     syncTouchPolicy();
+    syncCameraHintTip({ state, fellBack: fellBackToDiagram });
+    renderSubViewBar();
   };
   canvas?.addEventListener('pointerup', endDrag);
   canvas?.addEventListener('pointercancel', endDrag);
