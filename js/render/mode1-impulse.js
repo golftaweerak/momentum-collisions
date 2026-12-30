@@ -4,15 +4,15 @@
  * + textbook italic serif math typography (zero raw underscores!).
  */
 
-import { drawCleanLabel, flushCleanLabels, getCleanLabelColors } from '../../share/canvas-labels.js?v=10';
-import { getTikzPalette, drawProjectedVectorSet } from '../../share/realworld/tikz-diagram-core.js?v=10';
-import { makeCanvasMathOpts } from '../core/math-render.js?v=36';
+import { drawCleanLabel, flushCleanLabels, getCleanLabelColors } from '../../share/canvas-labels.js?v=11';
+import { getTikzPalette, drawProjectedVectorSet } from '../../share/realworld/tikz-diagram-core.js?v=11';
+import { makeCanvasMathOpts } from '../core/math-render.js?v=37';
 import {
   WALL_PRESETS,
   evaluateImpulseTimeline,
   sampleForceCurve
-} from '../core/physics-impulse.js?v=36';
-import { renderImpulseLab3D } from './pbr-lab-engine.js?v=36';
+} from '../core/physics-impulse.js?v=37';
+import { renderImpulseLab3D } from './pbr-lab-engine.js?v=37';
 
 let lastScrubberRect = null;
 export function getLastImpulseScrubberRect() {

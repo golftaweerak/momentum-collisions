@@ -13,7 +13,7 @@
  *   - Zero roundRect() calls (strict Zero Pill-Badge textbook compliance)
  */
 
-import { flushCleanLabels, getCleanLabelColors } from '../../share/canvas-labels.js?v=10';
+import { flushCleanLabels, getCleanLabelColors } from '../../share/canvas-labels.js?v=11';
 import {
   getTikzPalette,
   drawTikzHatchedSurface,
@@ -24,13 +24,13 @@ import {
   drawTikzAngleArc,
   drawTikzRightAngle,
   drawTikzPlaneSymbol
-} from '../../share/realworld/tikz-diagram-core.js?v=10';
-import { makeCanvasMathOpts } from '../core/math-render.js?v=36';
-import { WALL_PRESETS, evaluateImpulseTimeline } from '../core/physics-impulse.js?v=36';
-import { evaluateAirTrackAt, evaluateExplosionAt } from '../core/physics-collision1d.js?v=36';
-import { evaluateCollision2DAt, evaluateNewtonsCradleAt } from '../core/physics-collision2d.js?v=36';
-import { evaluateBallisticAt } from '../core/physics-ballistic.js?v=36';
-import { drawImpulseForceGraph } from './mode1-impulse.js?v=36';
+} from '../../share/realworld/tikz-diagram-core.js?v=11';
+import { makeCanvasMathOpts } from '../core/math-render.js?v=37';
+import { WALL_PRESETS, evaluateImpulseTimeline } from '../core/physics-impulse.js?v=37';
+import { evaluateAirTrackAt, evaluateExplosionAt } from '../core/physics-collision1d.js?v=37';
+import { evaluateCollision2DAt, evaluateNewtonsCradleAt } from '../core/physics-collision2d.js?v=37';
+import { evaluateBallisticAt } from '../core/physics-ballistic.js?v=37';
+import { drawImpulseForceGraph } from './mode1-impulse.js?v=37';
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 

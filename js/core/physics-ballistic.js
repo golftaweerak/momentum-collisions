@@ -15,7 +15,7 @@ function clampNum(v, lo, hi) {
   return Math.max(lo, Math.min(hi, n));
 }
 
-import { G_DEFAULT, normalizeGravity } from '../../share/realworld/physics-solvers.js?v=10';
+import { G_DEFAULT, normalizeGravity } from '../../share/realworld/physics-solvers.js?v=11';
 
 export function solveBallisticPendulum({
   bulletMassKg = 0.02,

@@ -10,9 +10,9 @@
   <title>โมเมนตัมและการชน — Momentum &amp; Collisions Lab</title>
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" type="image/svg+xml" href="./assets/icon.svg">
-  <link rel="stylesheet" href="./share/aurora-shell.css?v=10">
-  <link rel="stylesheet" href="./share/physics-lab-shell.css?v=10">
-  <link rel="stylesheet" href="./styles/main.css?v=36">
+  <link rel="stylesheet" href="./share/aurora-shell.css?v=11">
+  <link rel="stylesheet" href="./share/physics-lab-shell.css?v=11">
+  <link rel="stylesheet" href="./styles/main.css?v=37">
 </head>
 
 <body class="pl-stage-view">
@@ -87,7 +87,7 @@
           <path d="M3 3v18h18"></path>
           <path d="m7 15 4-4 4 3 5-7"></path>
         </svg>
-        <span class="gg-tab-label-desktop">กราฟวิเคราะห์สด</span>
+        <span class="gg-tab-label-desktop">กราฟวิเคราะห์</span>
         <span class="gg-tab-label-mobile">กราฟ</span>
       </button>
     </nav>
@@ -137,19 +137,22 @@
     <div class="gg-aurora-surface">
       <div class="gg-aurora-glow" aria-hidden="true"></div>
       <div class="gg-sidebar-header">
-        <h2 class="gg-sidebar-title">ควบคุมการทดลอง</h2>
+        <h2 class="gg-sidebar-title">
+          <svg class="gg-svg-icon gg-anim-gear" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1Z"></path></svg>
+          <span>ควบคุมการทดลอง</span>
+        </h2>
         <button type="button" id="ggSidebarCloseBtn" class="gg-icon-btn" aria-label="ปิดแผงควบคุม">
           <svg class="gg-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
             <path d="M18 6 6 18M6 6l12 12"></path>
           </svg>
         </button>
       </div>
+            <div class="pl-sb-tabs" role="tablist" aria-label="แท็บย่อยแผงควบคุม">
+                <button type="button" class="pl-sb-tab is-active" data-sb-tab="params" role="tab" aria-selected="true">ตัวแปร</button>
+                <button type="button" class="pl-sb-tab" data-sb-tab="discover" role="tab" aria-selected="false">ภารกิจ</button>
+                <button type="button" class="pl-sb-tab" data-sb-tab="layers" role="tab" aria-selected="false">แสดงผล</button>
+              </div>
       <div class="gg-sidebar-body">
-        <div class="pl-sb-tabs" role="tablist" aria-label="แท็บย่อยแผงควบคุม">
-          <button type="button" class="pl-sb-tab is-active" data-sb-tab="params" role="tab" aria-selected="true">ตัวแปร</button>
-          <button type="button" class="pl-sb-tab" data-sb-tab="discover" role="tab" aria-selected="false">ภารกิจ</button>
-          <button type="button" class="pl-sb-tab" data-sb-tab="layers" role="tab" aria-selected="false">แสดงผล</button>
-        </div>
 
         <div class="pl-sb-pane" data-sb-pane="params">
           <label class="pl-show-all-row" for="chkShowAllParams">
@@ -202,7 +205,6 @@
                 </div>
               </div>
             </details>
-            <button type="button" class="pl-mini-btn" id="btnResetCam1" data-webgl-only>รีเซ็ตมุมกล้อง 3 มิติ</button>
           </div>
 
           <!-- Mode 2A: 1D Air Track -->
@@ -239,7 +241,6 @@
                 </div>
               </div>
             </details>
-            <button type="button" class="pl-mini-btn" id="btnResetCam2" data-webgl-only>รีเซ็ตมุมกล้อง 3 มิติ</button>
           </div>
 
           <!-- Mode 2B: 1D Spring Explosion -->
@@ -293,7 +294,6 @@
                 </div>
               </div>
             </details>
-            <button type="button" class="pl-mini-btn" id="btnResetCam3A" data-webgl-only>รีเซ็ตมุมกล้อง 3 มิติ</button>
           </div>
 
           <!-- Mode 3B: Newton's Cradle -->
@@ -307,7 +307,6 @@
               <button type="button" class="pl-seg-btn is-active" data-cradle-mode="real">ของจริง: ออก k ลูก (v)</button>
               <button type="button" class="pl-seg-btn" data-cradle-mode="hypothetical-wrong">สมมติฐานผิด (p คงที่, Ek ผิด)</button>
             </div>
-            <button type="button" class="pl-mini-btn" id="btnResetCam3B" data-webgl-only>รีเซ็ตมุมกล้อง 3 มิติ</button>
           </div>
 
           <!-- Mode 4: Ballistic Pendulum -->
@@ -334,7 +333,6 @@
                 </div>
               </div>
             </details>
-            <button type="button" class="pl-mini-btn" id="btnResetCam4" data-webgl-only>รีเซ็ตมุมกล้อง 3 มิติ</button>
           </div>
         </div>
 
@@ -398,6 +396,8 @@
           <button type="button" class="pl-chip-btn" id="mcViewDiagramBtn" data-view-mode="diagram" aria-pressed="false">Diagram</button>
           <button type="button" class="pl-chip-btn" id="mcViewCompareBtn" data-view-mode="compare" aria-pressed="false">เทียบคู่</button>
           <span class="pl-sep" aria-hidden="true"></span>
+          <button type="button" class="pl-chip-btn" id="btnResetCam" data-webgl-only title="รีเซ็ตมุมกล้อง 3 มิติ">รีเซ็ตกล้อง</button>
+          <span class="pl-sep" aria-hidden="true"></span>
           <button type="button" class="pl-chip-btn" id="mcFbdBtn" aria-pressed="false" title="เปิดหรือปิดแผนภาพแรงอิสระ (FBD)">FBD</button>
           <span class="pl-sep" aria-hidden="true"></span>
           <button type="button" class="pl-chip-btn" id="mcDisplayBtn" aria-expanded="false" aria-controls="mcDisplayPopover">แสดงผล</button>
@@ -438,7 +438,7 @@
         <div class="pl-quick-bar" id="mcQuickBar" role="region" aria-label="ปรับตัวแปรด่วน"></div>
       </div>
 
-      <aside class="pl-mini-chart" id="mcMiniChartCard" aria-label="กราฟสดคู่ภาพจำลอง">
+      <aside class="pl-mini-chart" id="mcMiniChartCard" aria-label="กราฟคู่ภาพจำลอง">
         <div class="pl-mini-chart-head">
           <div class="pl-mini-tabs" role="tablist" aria-label="สลับมุมมองกราฟจิ๋ว">
             <button type="button" class="pl-mini-tab is-active" id="mcMiniTabBars" data-mini-view="bars" role="tab" aria-selected="true" title="แท่งโมเมนตัมและพลังงาน">แท่ง p/E</button>
@@ -470,7 +470,7 @@
       </div>
     </div>
 
-    <section id="panelCharts" class="pl-charts-panel" hidden aria-label="กราฟวิเคราะห์ข้อมูลสด">
+    <section id="panelCharts" class="pl-charts-panel" hidden aria-label="กราฟวิเคราะห์ข้อมูล">
       <div class="pl-charts-header">
         <div class="pl-charts-header-row">
           <h2>กราฟวิเคราะห์โมเมนตัมและการชน</h2>
@@ -480,7 +480,7 @@
       </div>
       <div class="pl-chart-grid">
         <article class="pl-chart-card pl-chart-card-wide">
-          <h2 id="mcChartConservationTitle">กราฟแท่งเปรียบเทียบโมเมนตัมและพลังงานแบบสด (Σp • ΣEk • ΔEloss)</h2>
+          <h2 id="mcChartConservationTitle">กราฟแท่งเปรียบเทียบโมเมนตัมและพลังงาน (Σp • ΣEk • ΔEloss)</h2>
           <div class="chart-formula" id="mcChartConservationFormula">ΣE<sub>k,ก่อนชน</sub> = ΣE<sub>k</sub> + E<sub>p</sub> + ΔE<sub>loss</sub></div>
           <p id="mcChartConservationSub">เส้นประ 100% แทนค่าก่อนชน ช่วยเชื่อมโยงความต่างระหว่างระบบปิดกับระบบที่มีแรงภายนอก</p>
           <canvas id="mcChartConservation" class="pl-chart-canvas"></canvas>
@@ -569,8 +569,8 @@
   </dialog>
 
   <script type="module">
-    import { initAuroraSidebar, toggleColorMode } from './share/aurora-sidebar.js?v=10';
-    import { initMomentumCollisionsApp } from './js/app.js?v=36';
+    import { initAuroraSidebar, toggleColorMode } from './share/aurora-sidebar.js?v=11';
+    import { initMomentumCollisionsApp } from './js/app.js?v=37';
     initMomentumCollisionsApp({ initAuroraSidebar, toggleColorMode });
   </script>
   <div class="pl-term-popover" id="mcTermPopover" role="dialog" aria-modal="false" hidden>

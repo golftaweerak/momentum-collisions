@@ -5,18 +5,18 @@
  * Mode 3A aim-line drag, 8 Missions, 10 Scenarios, Split 50:50 & Offline PWA.
  */
 
-import { WALL_PRESETS, computeImpulseSummary, evaluateImpulseTimeline } from './core/physics-impulse.js?v=36';
-import { PRESETS_1D, solveCollision1D, evaluateAirTrackAt, solveExplosion1D } from './core/physics-collision1d.js?v=36';
-import { solveCollision2D, evaluateCollision2DAt, solveNewtonsCradle } from './core/physics-collision2d.js?v=36';
-import { solveBallisticPendulum, evaluateBallisticAt } from './core/physics-ballistic.js?v=36';
-import { QUICK_SCENARIOS, getActiveParamSubview, computeDynamicMechanismSummary, MC_BRIDGE_SCHEMA } from './core/scenarios.js?v=36';
-import { LAB_MISSIONS, GLOSSARY_TERMS, canUnlockMissionSolve, evaluateMission } from './core/missions.js?v=36';
-import { renderOfflineStaticMath, renderOfflineMixedHtml, renderOfflineTexToHtml } from './core/math-render.js?v=36';
-import { drawStaticBackdrop, getDefaultPhysicsLayers } from '../share/realworld/physics-lab-core.js?v=10';
-import { G_DEFAULT } from '../share/realworld/physics-solvers.js?v=10';
-import { parseSimBridgeParams } from '../share/sim-bridge.js?v=10';
-import { attachSharedLabControls, initPhysicsGoldenUx, syncCameraHintTip } from '../share/physics-lab-shell.js?v=10';
-import { applyExternalThemeSync } from '../share/aurora-sidebar.js?v=10';
+import { WALL_PRESETS, computeImpulseSummary, evaluateImpulseTimeline } from './core/physics-impulse.js?v=37';
+import { PRESETS_1D, solveCollision1D, evaluateAirTrackAt, solveExplosion1D } from './core/physics-collision1d.js?v=37';
+import { solveCollision2D, evaluateCollision2DAt, solveNewtonsCradle } from './core/physics-collision2d.js?v=37';
+import { solveBallisticPendulum, evaluateBallisticAt } from './core/physics-ballistic.js?v=37';
+import { QUICK_SCENARIOS, getActiveParamSubview, computeDynamicMechanismSummary, MC_BRIDGE_SCHEMA } from './core/scenarios.js?v=37';
+import { LAB_MISSIONS, GLOSSARY_TERMS, canUnlockMissionSolve, evaluateMission } from './core/missions.js?v=37';
+import { renderOfflineStaticMath, renderOfflineMixedHtml, renderOfflineTexToHtml } from './core/math-render.js?v=37';
+import { drawStaticBackdrop, getDefaultPhysicsLayers } from '../share/realworld/physics-lab-core.js?v=11';
+import { G_DEFAULT } from '../share/realworld/physics-solvers.js?v=11';
+import { parseSimBridgeParams } from '../share/sim-bridge.js?v=11';
+import { attachSharedLabControls, initPhysicsGoldenUx, syncCameraHintTip } from '../share/physics-lab-shell.js?v=11';
+import { applyExternalThemeSync } from '../share/aurora-sidebar.js?v=11';
 import {
   registerLabMissions,
   recordMissionComplete,
@@ -25,16 +25,16 @@ import {
   isMissionAssisted,
   recordSimInteract,
   bindSimInteractListeners
-} from '../share/sim-gamification.js?v=10';
-import { renderMode1Impulse, getLastImpulseScrubberRect, drawImpulseForceGraph } from './render/mode1-impulse.js?v=36';
-import { renderMode2Collision1D } from './render/mode2-collision1d.js?v=36';
-import { renderMode3Collision2D, getLastBilliardAimHandle } from './render/mode3-collision2d.js?v=36';
-import { renderMode4Ballistic, drawBallisticDiagnosticPanel } from './render/mode4-ballistic.js?v=36';
-import { renderModeDiagram2D, getLastDiagramAimHandle } from './render/diagram-2d.js?v=36';
-import { renderLiveCharts } from './render/charts.js?v=36';
-import { renderMiniChart } from './render/mini-chart.js?v=36';
-import { disposeMomentumLab3D } from './render/pbr-lab-engine.js?v=36';
-import { drawCleanLabel, getCleanLabelColors } from '../share/canvas-labels.js?v=10';
+} from '../share/sim-gamification.js?v=11';
+import { renderMode1Impulse, getLastImpulseScrubberRect, drawImpulseForceGraph } from './render/mode1-impulse.js?v=37';
+import { renderMode2Collision1D } from './render/mode2-collision1d.js?v=37';
+import { renderMode3Collision2D, getLastBilliardAimHandle } from './render/mode3-collision2d.js?v=37';
+import { renderMode4Ballistic, drawBallisticDiagnosticPanel } from './render/mode4-ballistic.js?v=37';
+import { renderModeDiagram2D, getLastDiagramAimHandle } from './render/diagram-2d.js?v=37';
+import { renderLiveCharts } from './render/charts.js?v=37';
+import { renderMiniChart } from './render/mini-chart.js?v=37';
+import { disposeMomentumLab3D } from './render/pbr-lab-engine.js?v=37';
+import { resetCanvasOverlayRects, drawCleanLabel, getCleanLabelColors } from '../share/canvas-labels.js?v=11';
 
 const TIP_KEY = 'mc_tip_dismissed_v1';
 const MISSIONS_DONE_KEY = 'mc_missions_done_v1';
@@ -392,6 +392,7 @@ export function initMomentumCollisionsApp({ initAuroraSidebar, toggleColorMode }
   }
 
   function drawCurrent() {
+    resetCanvasOverlayRects();
     if (!ctx || state.activeMode === 'charts') {
       if (state.activeMode === 'charts') renderLiveCharts({ ...state, chartsParamGroup }, isDarkMode());
       return;
@@ -1179,6 +1180,7 @@ export function initMomentumCollisionsApp({ initAuroraSidebar, toggleColorMode }
   }));
 
   // Camera reset buttons
+  document.getElementById('btnResetCam')?.addEventListener('click', () => { const d = defaultCams(); if (d[state.activeMode]) cams[state.activeMode] = d[state.activeMode]; drawCurrent(); });
   document.getElementById('btnResetCam1')?.addEventListener('click', () => { cams.mode1 = defaultCams().mode1; drawCurrent(); });
   document.getElementById('btnResetCam2')?.addEventListener('click', () => { cams.mode2 = defaultCams().mode2; drawCurrent(); });
   document.getElementById('btnResetCam3A')?.addEventListener('click', () => { cams.mode3A = defaultCams().mode3A; drawCurrent(); });
