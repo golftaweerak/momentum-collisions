@@ -288,7 +288,7 @@ test('Hygiene: Zero Emoji, Night-Vision Policy, PMREMGenerator, matchMedia Split
     ? path.join(ROOT, 'share', 'sw-core.js')
     : path.resolve(ROOT, '..', '..', 'share', 'sw-core.js');
   const swCore = fs.readFileSync(swCorePath, 'utf8');
-  assert.match(sw, /CACHE_NAME\s*=\s*'momentum-collisions-v31'/);
+  assert.match(sw, /CACHE_NAME\s*=\s*'momentum-collisions-v32'/);
   assert.match(sw, /sw-core\.js/);
   assert.match(swCore, /physics-lab-core\.js/);
   assert.match(swCore, /tikz-diagram-core\.js/);
@@ -370,7 +370,7 @@ test('Golden UX v18: Glossary terms, Mission Solve Lock, Progressive Disclosure 
     const src = fs.readFileSync(f, 'utf8');
     const relImports = [...src.matchAll(/from\s+['"](\.\.?\/(?:core\/|render\/)?[a-z0-9\-]+\.js(?:\?v=\d+)?)['"]/gi)];
     for (const m of relImports) {
-      assert.ok(m[1].endsWith('?v=31'), `Split/stale import ${m[1]} in ${path.relative(ROOT, f)}`);
+      assert.ok(m[1].endsWith('?v=32'), `Split/stale import ${m[1]} in ${path.relative(ROOT, f)}`);
     }
   }
   // Zero pre-satisfied missions at initialState (0/8)
