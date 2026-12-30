@@ -1,6 +1,6 @@
 /**
  * Momentum & Collisions 3D Lab Apparatus Engine (v3)
- * Consumes shared offline engine: ../../share/realworld/physics-lab-core.js?v=11
+ * Consumes shared offline engine: ../../share/realworld/physics-lab-core.js?v=12
  *   - True 1:1 Retina DPR compositing (zero blur/aliasing)
  *   - ACESFilmicToneMapping (1.12) + PCFSoftShadowMap on Matte Dark Slate Bench
  *   - Anodized Aluminum & Woven Carbon-Fiber Crash Sled with Dynamic Helical Coils
@@ -9,7 +9,7 @@
  */
 
 import * as THREE from '../../share/vendor/three.module.min.js';
-import { clamp } from '../../share/realworld/diorama-core.js?v=11';
+import { clamp } from '../../share/realworld/diorama-core.js?v=12';
 import {
   getPhysicsRenderer,
   getPhysicsStudioEnvMap,
@@ -33,7 +33,7 @@ import {
   disposeThreeScene,
   registerPhysicsSceneDisposer,
   disposePhysicsLabCore
-} from '../../share/realworld/physics-lab-core.js?v=11';
+} from '../../share/realworld/physics-lab-core.js?v=12';
 
 const scenes = {
   impulse: null,

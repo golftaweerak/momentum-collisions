@@ -5,18 +5,18 @@
  * Mode 3A aim-line drag, 8 Missions, 10 Scenarios, Split 50:50 & Offline PWA.
  */
 
-import { WALL_PRESETS, computeImpulseSummary, evaluateImpulseTimeline } from './core/physics-impulse.js?v=37';
-import { PRESETS_1D, solveCollision1D, evaluateAirTrackAt, solveExplosion1D } from './core/physics-collision1d.js?v=37';
-import { solveCollision2D, evaluateCollision2DAt, solveNewtonsCradle } from './core/physics-collision2d.js?v=37';
-import { solveBallisticPendulum, evaluateBallisticAt } from './core/physics-ballistic.js?v=37';
-import { QUICK_SCENARIOS, getActiveParamSubview, computeDynamicMechanismSummary, MC_BRIDGE_SCHEMA } from './core/scenarios.js?v=37';
-import { LAB_MISSIONS, GLOSSARY_TERMS, canUnlockMissionSolve, evaluateMission } from './core/missions.js?v=37';
-import { renderOfflineStaticMath, renderOfflineMixedHtml, renderOfflineTexToHtml } from './core/math-render.js?v=37';
-import { drawStaticBackdrop, getDefaultPhysicsLayers } from '../share/realworld/physics-lab-core.js?v=11';
-import { G_DEFAULT } from '../share/realworld/physics-solvers.js?v=11';
-import { parseSimBridgeParams } from '../share/sim-bridge.js?v=11';
-import { attachSharedLabControls, initPhysicsGoldenUx, syncCameraHintTip } from '../share/physics-lab-shell.js?v=11';
-import { applyExternalThemeSync } from '../share/aurora-sidebar.js?v=11';
+import { WALL_PRESETS, computeImpulseSummary, evaluateImpulseTimeline } from './core/physics-impulse.js?v=38';
+import { PRESETS_1D, solveCollision1D, evaluateAirTrackAt, solveExplosion1D } from './core/physics-collision1d.js?v=38';
+import { solveCollision2D, evaluateCollision2DAt, solveNewtonsCradle } from './core/physics-collision2d.js?v=38';
+import { solveBallisticPendulum, evaluateBallisticAt } from './core/physics-ballistic.js?v=38';
+import { QUICK_SCENARIOS, getActiveParamSubview, computeDynamicMechanismSummary, MC_BRIDGE_SCHEMA } from './core/scenarios.js?v=38';
+import { LAB_MISSIONS, GLOSSARY_TERMS, canUnlockMissionSolve, evaluateMission } from './core/missions.js?v=38';
+import { renderOfflineStaticMath, renderOfflineMixedHtml, renderOfflineTexToHtml } from './core/math-render.js?v=38';
+import { drawStaticBackdrop, getDefaultPhysicsLayers } from '../share/realworld/physics-lab-core.js?v=12';
+import { G_DEFAULT } from '../share/realworld/physics-solvers.js?v=12';
+import { parseSimBridgeParams } from '../share/sim-bridge.js?v=12';
+import { attachSharedLabControls, initPhysicsGoldenUx, syncCameraHintTip } from '../share/physics-lab-shell.js?v=12';
+import { applyExternalThemeSync } from '../share/aurora-sidebar.js?v=12';
 import {
   registerLabMissions,
   recordMissionComplete,
@@ -25,16 +25,16 @@ import {
   isMissionAssisted,
   recordSimInteract,
   bindSimInteractListeners
-} from '../share/sim-gamification.js?v=11';
-import { renderMode1Impulse, getLastImpulseScrubberRect, drawImpulseForceGraph } from './render/mode1-impulse.js?v=37';
-import { renderMode2Collision1D } from './render/mode2-collision1d.js?v=37';
-import { renderMode3Collision2D, getLastBilliardAimHandle } from './render/mode3-collision2d.js?v=37';
-import { renderMode4Ballistic, drawBallisticDiagnosticPanel } from './render/mode4-ballistic.js?v=37';
-import { renderModeDiagram2D, getLastDiagramAimHandle } from './render/diagram-2d.js?v=37';
-import { renderLiveCharts } from './render/charts.js?v=37';
-import { renderMiniChart } from './render/mini-chart.js?v=37';
-import { disposeMomentumLab3D } from './render/pbr-lab-engine.js?v=37';
-import { resetCanvasOverlayRects, drawCleanLabel, getCleanLabelColors } from '../share/canvas-labels.js?v=11';
+} from '../share/sim-gamification.js?v=12';
+import { renderMode1Impulse, getLastImpulseScrubberRect, drawImpulseForceGraph } from './render/mode1-impulse.js?v=38';
+import { renderMode2Collision1D } from './render/mode2-collision1d.js?v=38';
+import { renderMode3Collision2D, getLastBilliardAimHandle } from './render/mode3-collision2d.js?v=38';
+import { renderMode4Ballistic, drawBallisticDiagnosticPanel } from './render/mode4-ballistic.js?v=38';
+import { renderModeDiagram2D, getLastDiagramAimHandle } from './render/diagram-2d.js?v=38';
+import { renderLiveCharts } from './render/charts.js?v=38';
+import { renderMiniChart } from './render/mini-chart.js?v=38';
+import { disposeMomentumLab3D } from './render/pbr-lab-engine.js?v=38';
+import { resetCanvasOverlayRects, drawCleanLabel, getCleanLabelColors } from '../share/canvas-labels.js?v=12';
 
 const TIP_KEY = 'mc_tip_dismissed_v1';
 const MISSIONS_DONE_KEY = 'mc_missions_done_v1';
@@ -484,7 +484,7 @@ export function initMomentumCollisionsApp({ initAuroraSidebar, toggleColorMode }
       ctx.restore();
 
       // Bottom-right corner badges with >= 14px breathing room from divider/edges
-      drawCleanLabel(ctx, '3 มิติ', r3d.x + r3d.w - 14, r3d.y + r3d.h - 14, r3d, {
+      drawCleanLabel(ctx, 'จำลอง', r3d.x + r3d.w - 14, r3d.y + r3d.h - 14, r3d, {
         isDark, align: 'right', tier: 'secondary', fontSize: 10.5, weight: '700', palette: pal
       });
       drawCleanLabel(ctx, 'Diagram', rDiag.x + rDiag.w - 14, rDiag.y + rDiag.h - 14, rDiag, {

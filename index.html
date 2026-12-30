@@ -6,13 +6,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="color-scheme" content="light dark">
   <meta name="theme-color" content="#060b19">
-  <meta name="description" content="ห้องปฏิบัติการจำลองโมเมนตัม แรงดล โซนยุบตัว การชน 1 มิติ 2 มิติ เปลลูกตุ้มนิวตัน และลูกตุ้มขีปนศาสตร์ 3 มิติ">
+  <meta name="description" content="ห้องปฏิบัติการจำลองโมเมนตัม แรงดล โซนยุบตัว การชน 1 มิติ 2 มิติ เปลลูกตุ้มนิวตัน และลูกตุ้มขีปนศาสตร์">
   <title>โมเมนตัมและการชน — Momentum &amp; Collisions Lab</title>
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" type="image/svg+xml" href="./assets/icon.svg">
-  <link rel="stylesheet" href="./share/aurora-shell.css?v=11">
-  <link rel="stylesheet" href="./share/physics-lab-shell.css?v=11">
-  <link rel="stylesheet" href="./styles/main.css?v=37">
+  <link rel="stylesheet" href="./share/aurora-shell.css?v=12">
+  <link rel="stylesheet" href="./share/physics-lab-shell.css?v=12">
+  <link rel="stylesheet" href="./styles/main.css?v=38">
 </head>
 
 <body class="pl-stage-view">
@@ -384,19 +384,19 @@
   </aside>
 
   <main class="gg-workspace-main">
-    <section id="panelStage" class="pl-stage-panel" aria-label="พื้นที่จำลองโมเมนตัมและการชน 3 มิติ">
+    <section id="panelStage" class="pl-stage-panel" aria-label="พื้นที่จำลองโมเมนตัมและการชน">
       <div class="pl-canvas-wrap">
-        <canvas id="mcCanvas" class="pl-canvas" tabindex="0" aria-label="ภาพจำลอง 3 มิติ โมเมนตัมและการชน"></canvas>
+        <canvas id="mcCanvas" class="pl-canvas" tabindex="0" aria-label="ภาพจำลอง โมเมนตัมและการชน"></canvas>
       </div>
 
       <div class="pl-stage-top">
         <div class="pl-toolbar-pill pl-subview-bar" id="mcSubViewBar" role="group" aria-label="มุมมองย่อย"></div>
         <div class="pl-toolbar-pill pl-view-pill" role="group" aria-label="รูปแบบการแสดงภาพ">
-          <button type="button" class="pl-chip-btn is-active" id="mcView3dBtn" data-view-mode="3d" aria-pressed="true">3 มิติ</button>
+          <button type="button" class="pl-chip-btn is-active" id="mcView3dBtn" data-view-mode="3d" aria-pressed="true">จำลอง</button>
           <button type="button" class="pl-chip-btn" id="mcViewDiagramBtn" data-view-mode="diagram" aria-pressed="false">Diagram</button>
           <button type="button" class="pl-chip-btn" id="mcViewCompareBtn" data-view-mode="compare" aria-pressed="false">เทียบคู่</button>
           <span class="pl-sep" aria-hidden="true"></span>
-          <button type="button" class="pl-chip-btn" id="btnResetCam" data-webgl-only title="รีเซ็ตมุมกล้อง 3 มิติ">รีเซ็ตกล้อง</button>
+          <button type="button" class="pl-chip-btn" id="btnResetCam" data-webgl-only title="รีเซ็ตมุมกล้อง">รีเซ็ตกล้อง</button>
           <span class="pl-sep" aria-hidden="true"></span>
           <button type="button" class="pl-chip-btn" id="mcFbdBtn" aria-pressed="false" title="เปิดหรือปิดแผนภาพแรงอิสระ (FBD)">FBD</button>
           <span class="pl-sep" aria-hidden="true"></span>
@@ -430,7 +430,7 @@
       </aside>
 
       <div class="pl-first-tip" id="mcFirstTimeTip" hidden>
-        <span>ลากหมุนมุมกล้อง 3 มิติ • กดปุ่มเล่นหรือปรับความเร็วภาพช้า 0.1×</span>
+        <span>ลากหมุนมุมกล้อง • กดปุ่มเล่นหรือปรับความเร็วภาพช้า 0.1×</span>
         <button type="button" class="pl-tip-close" id="mcTipCloseBtn" aria-label="ปิดคำแนะนำ">&times;</button>
       </div>
 
@@ -569,8 +569,8 @@
   </dialog>
 
   <script type="module">
-    import { initAuroraSidebar, toggleColorMode } from './share/aurora-sidebar.js?v=11';
-    import { initMomentumCollisionsApp } from './js/app.js?v=37';
+    import { initAuroraSidebar, toggleColorMode } from './share/aurora-sidebar.js?v=12';
+    import { initMomentumCollisionsApp } from './js/app.js?v=38';
     initMomentumCollisionsApp({ initAuroraSidebar, toggleColorMode });
   </script>
   <div class="pl-term-popover" id="mcTermPopover" role="dialog" aria-modal="false" hidden>
@@ -580,7 +580,7 @@
     </div>
     <p class="pl-term-popover-body"></p>
   </div>
-  <button type="button" class="pl-touch-orbit-pill" id="mcTouchOrbitBtn" aria-pressed="false">แตะเพื่อหมุน 3 มิติ</button>
+  <button type="button" class="pl-touch-orbit-pill" id="mcTouchOrbitBtn" aria-pressed="false">แตะเพื่อหมุนมุมกล้อง</button>
 </body>
 
 </html>

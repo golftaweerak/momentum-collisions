@@ -4,11 +4,11 @@
  * auto-scaled small-loss ΔEk curve, and live current-state marker dots.
  */
 
-import { WALL_PRESETS, evaluateImpulseTimeline, sampleForceCurve } from '../core/physics-impulse.js?v=37';
-import { solveCollision1D } from '../core/physics-collision1d.js?v=37';
-import { solveCollision2D } from '../core/physics-collision2d.js?v=37';
-import { solveBallisticPendulum } from '../core/physics-ballistic.js?v=37';
-import { renderConservationBarsOnCanvas } from './mini-chart.js?v=37';
+import { WALL_PRESETS, evaluateImpulseTimeline, sampleForceCurve } from '../core/physics-impulse.js?v=38';
+import { solveCollision1D } from '../core/physics-collision1d.js?v=38';
+import { solveCollision2D } from '../core/physics-collision2d.js?v=38';
+import { solveBallisticPendulum } from '../core/physics-ballistic.js?v=38';
+import { renderConservationBarsOnCanvas } from './mini-chart.js?v=38';
 
 function prepCanvas(canvas) {
   if (!canvas) return null;

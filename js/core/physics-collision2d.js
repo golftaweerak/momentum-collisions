@@ -191,7 +191,7 @@ export function evaluateCollision2DAt(tSec, params = {}) {
   };
 }
 
-import { G_DEFAULT, normalizeGravity } from '../../share/realworld/physics-solvers.js?v=11';
+import { G_DEFAULT, normalizeGravity } from '../../share/realworld/physics-solvers.js?v=12';
 
 export function solveNewtonsCradle({
   totalBalls = 5,

@@ -38,7 +38,7 @@ export function clampNum(v, lo, hi) {
   return Math.max(lo, Math.min(hi, n));
 }
 
-import { G_DEFAULT, normalizeGravity } from '../../share/realworld/physics-solvers.js?v=11';
+import { G_DEFAULT, normalizeGravity } from '../../share/realworld/physics-solvers.js?v=12';
 
 export function computeImpulseSummary({
   massKg = 1000,
