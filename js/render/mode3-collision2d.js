@@ -5,9 +5,9 @@
 
 import { drawCleanLabel, flushCleanLabels, getCleanLabelColors } from '../../share/canvas-labels.js?v=13';
 import { getTikzPalette, drawProjectedVectorSet, drawTikzPlaneSymbol } from '../../share/realworld/tikz-diagram-core.js?v=13';
-import { makeCanvasMathOpts } from '../core/math-render.js?v=39';
-import { evaluateCollision2DAt, evaluateNewtonsCradleAt } from '../core/physics-collision2d.js?v=39';
-import { renderBilliard2DTable3D, renderNewtonsCradle3D } from './pbr-lab-engine.js?v=39';
+import { makeCanvasMathOpts } from '../core/math-render.js?v=40';
+import { evaluateCollision2DAt, evaluateNewtonsCradleAt } from '../core/physics-collision2d.js?v=40';
+import { renderBilliard2DTable3D, renderNewtonsCradle3D } from './pbr-lab-engine.js?v=40';
 
 let lastAimHandle = null;
 export function getLastBilliardAimHandle() {

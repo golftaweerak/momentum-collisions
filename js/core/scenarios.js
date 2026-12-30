@@ -3,10 +3,10 @@
  * Zero DOM / Canvas dependencies. Zero Emoji. Zero Raw LaTeX/Markdown.
  */
 
-import { WALL_PRESETS, computeImpulseSummary } from './physics-impulse.js?v=39';
-import { solveCollision1D, solveExplosion1D } from './physics-collision1d.js?v=39';
-import { solveCollision2D, solveNewtonsCradle } from './physics-collision2d.js?v=39';
-import { solveBallisticPendulum } from './physics-ballistic.js?v=39';
+import { WALL_PRESETS, computeImpulseSummary } from './physics-impulse.js?v=40';
+import { solveCollision1D, solveExplosion1D } from './physics-collision1d.js?v=40';
+import { solveCollision2D, solveNewtonsCradle } from './physics-collision2d.js?v=40';
+import { solveBallisticPendulum } from './physics-ballistic.js?v=40';
 
 export const QUICK_SCENARIOS = [
   {
