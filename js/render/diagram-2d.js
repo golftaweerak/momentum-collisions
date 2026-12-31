@@ -25,12 +25,12 @@ import {
   drawTikzRightAngle,
   drawTikzPlaneSymbol
 } from '../../share/realworld/tikz-diagram-core.js?v=13';
-import { makeCanvasMathOpts } from '../core/math-render.js?v=40';
-import { WALL_PRESETS, evaluateImpulseTimeline } from '../core/physics-impulse.js?v=40';
-import { evaluateAirTrackAt, evaluateExplosionAt } from '../core/physics-collision1d.js?v=40';
-import { evaluateCollision2DAt, evaluateNewtonsCradleAt } from '../core/physics-collision2d.js?v=40';
-import { evaluateBallisticAt } from '../core/physics-ballistic.js?v=40';
-import { drawImpulseForceGraph } from './mode1-impulse.js?v=40';
+import { makeCanvasMathOpts } from '../core/math-render.js?v=41';
+import { WALL_PRESETS, evaluateImpulseTimeline } from '../core/physics-impulse.js?v=41';
+import { evaluateAirTrackAt, evaluateExplosionAt } from '../core/physics-collision1d.js?v=41';
+import { evaluateCollision2DAt, evaluateNewtonsCradleAt } from '../core/physics-collision2d.js?v=41';
+import { evaluateBallisticAt } from '../core/physics-ballistic.js?v=41';
+import { drawImpulseForceGraph } from './mode1-impulse.js?v=41';
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
