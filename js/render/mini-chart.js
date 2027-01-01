@@ -12,10 +12,11 @@
  *        - Mode 4: h(u) parabola + current dot + h = L slack limit
  */
 
-import { WALL_PRESETS, evaluateImpulseTimeline, sampleForceCurve } from '../core/physics-impulse.js?v=42';
-import { solveCollision1D, evaluateAirTrackAt, evaluateExplosionAt } from '../core/physics-collision1d.js?v=42';
-import { solveCollision2D, evaluateCollision2DAt, solveNewtonsCradle } from '../core/physics-collision2d.js?v=42';
-import { solveBallisticPendulum, evaluateBallisticAt } from '../core/physics-ballistic.js?v=42';
+import { WALL_PRESETS, evaluateImpulseTimeline, sampleForceCurve } from '../core/physics-impulse.js?v=43';
+import { solveCollision1D, evaluateAirTrackAt, evaluateExplosionAt } from '../core/physics-collision1d.js?v=43';
+import { solveCollision2D, evaluateCollision2DAt, solveNewtonsCradle } from '../core/physics-collision2d.js?v=43';
+import { solveBallisticPendulum, evaluateBallisticAt } from '../core/physics-ballistic.js?v=43';
+import { tokenizeCanvasMath, drawMcMathTokens } from '../core/math-render.js?v=43';
 
 function prepCanvas(canvas) {
   if (!canvas) return null;
@@ -256,11 +257,7 @@ export function renderConservationBarsOnCanvas(ctx, w, h, state, isDark = true) 
     ctx.fillRect(padL, ry, barW, barH);
     drawFill(ry);
 
-    ctx.fillStyle = c.text;
-    ctx.font = `600 ${compact ? 10 : 11}px Sarabun, sans-serif`;
-    ctx.textAlign = 'right';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(label, padL - 7, ry + barH * 0.5);
+    drawMcMathTokens(ctx, tokenizeCanvasMath(label), padL - 7, ry + barH * 0.5, c.text, compact ? 10 : 11, '600', 'Sarabun, Kanit, sans-serif', 'right', null);
 
     ctx.fillStyle = valColor;
     ctx.font = `700 ${compact ? 9.5 : 11}px Sarabun, sans-serif`;

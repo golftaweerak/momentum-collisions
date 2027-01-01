@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import {
   WALL_PRESETS,
@@ -288,7 +288,7 @@ test('Hygiene: Zero Emoji, Night-Vision Policy, PMREMGenerator, matchMedia Split
     ? path.join(ROOT, 'share', 'sw-core.js')
     : path.resolve(ROOT, '..', '..', 'share', 'sw-core.js');
   const swCore = fs.readFileSync(swCorePath, 'utf8');
-  assert.match(sw, /CACHE_NAME\s*=\s*'momentum-collisions-v42'/);
+  assert.match(sw, /CACHE_NAME\s*=\s*'momentum-collisions-v43'/);
   assert.match(sw, /sw-core\.js/);
   assert.match(swCore, /physics-lab-core\.js/);
   assert.match(swCore, /tikz-diagram-core\.js/);
@@ -370,7 +370,7 @@ test('Golden UX v18: Glossary terms, Mission Solve Lock, Progressive Disclosure 
     const src = fs.readFileSync(f, 'utf8');
     const relImports = [...src.matchAll(/from\s+['"](\.\.?\/(?:core\/|render\/)?[a-z0-9\-]+\.js(?:\?v=\d+)?)['"]/gi)];
     for (const m of relImports) {
-      assert.ok(m[1].endsWith('?v=42'), `Split/stale import ${m[1]} in ${path.relative(ROOT, f)}`);
+      assert.ok(m[1].endsWith('?v=43'), `Split/stale import ${m[1]} in ${path.relative(ROOT, f)}`);
     }
   }
   // Zero pre-satisfied missions at initialState (0/8)
@@ -796,4 +796,141 @@ test('v27 Fixes: Mode 4 laser forward direction, Light Mode palette safety, crum
     layers: { showVelocityVec: true, showMomentumVec: true }
   }, { isDark: false });
   assert.equal(ctx.counts.roundRect, 0);
+});
+
+// Wave 2 Gate 28 Flagship Expansion (MC v43: >= 50 tests & >= 200 asserts)
+test('Wave 2 MC: zero visible 3D strings in SUB_VIEWS & index.html', () => {
+  const appSrc = fs.readFileSync(path.join(ROOT, 'js', 'app.js'), 'utf8');
+  assert.equal(/ทดสอบการชน\s*3D/.test(appSrc), false);
+  assert.equal(/ยิงฝังแท่งไม้\s*3D/.test(appSrc), false);
+  assert.match(appSrc, /label:\s*'ทดสอบการชน'/);
+  assert.match(appSrc, /label:\s*'ยิงฝังแท่งไม้'/);
+});
+
+test('Wave 2 MC: index.html ships gg-embed-mode early boot & data-disable-night-vision', () => {
+  const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  assert.match(html, /data-disable-night-vision="true"/);
+  assert.match(html, /classList\.add\('gg-embed-mode',\s*'pl-embed-mode'\)/);
+  assert.match(html, /class="pl-term-popover-formula"/);
+});
+
+test('Wave 2 MC: all GLOSSARY_TERMS entries ship valid offline formulaLatex', async () => {
+  const { GLOSSARY_TERMS } = await import(pathToFileURL(path.join(ROOT, 'js', 'core', 'missions.js')).href);
+  const { renderOfflineTexToHtml } = await import(pathToFileURL(path.join(ROOT, 'js', 'core', 'math-render.js')).href);
+  const keys = Object.keys(GLOSSARY_TERMS);
+  assert.ok(keys.length >= 6);
+  for (const k of keys) {
+    const tex = GLOSSARY_TERMS[k].formulaLatex;
+    assert.ok(typeof tex === 'string' && tex.length > 0, `Missing formulaLatex for ${k}`);
+    const html = renderOfflineTexToHtml(tex, false);
+    assert.ok(html.includes('gg-math'));
+  }
+});
+
+test('Wave 2 MC: smooth 3D trajectory ribbons used & precached in sw.js', () => {
+  const pbr = fs.readFileSync(path.join(ROOT, 'js', 'render', 'pbr-lab-engine.js'), 'utf8');
+  const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
+  assert.match(pbr, /trajectory-ribbons-3d\.js\?v=13/);
+  assert.match(pbr, /createOrbitRibbon3D/);
+  assert.match(pbr, /updateOrbitRibbon3D/);
+  assert.match(sw, /trajectory-ribbons-3d\.js/);
+});
+
+test('Wave 2 MC: color-matched .pl-chart-legend present in index.html & WCAG AA CSS', () => {
+  const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  const css = fs.readFileSync(path.join(ROOT, 'styles', 'main.css'), 'utf8');
+  assert.ok((html.match(/class="pl-chart-legend"/g) || []).length >= 5);
+  assert.ok(css.includes('.pl-chart-legend') && css.includes('#0369a1') && css.includes('#c2410c'));
+});
+
+test('Wave 2 MC: impulse Fmax = 2 * Favg and Δt scaling reduces peak force inversely', () => {
+  const sShort = computeImpulseSummary({ massKg: 1000, uMs: 15, restitution: 0.15, deltaTSec: 0.04, g: 10 });
+  const sLong = computeImpulseSummary({ massKg: 1000, uMs: 15, restitution: 0.15, deltaTSec: 0.28, g: 10 });
+  assert.ok(Math.abs(sShort.fMaxMag - 2 * sShort.fAvgMag) < 1e-6);
+  assert.ok(Math.abs(sShort.impulseMag - sLong.impulseMag) < 1e-6);
+  assert.ok(Math.abs(sShort.fMaxMag / sLong.fMaxMag - 7) < 1e-6);
+});
+
+test('Wave 2 MC: impulse concrete preset exceeds danger threshold while crumple stays safe', () => {
+  const c1 = computeImpulseSummary({ massKg: 1000, uMs: 15, restitution: 0.15, deltaTSec: 0.04, g: 9.8 });
+  const c2 = computeImpulseSummary({ massKg: 1000, uMs: 15, restitution: 0.15, deltaTSec: 0.28, g: 9.8 });
+  assert.equal(c1.isDangerous, true);
+  assert.equal(c2.isDangerous, false);
+});
+
+test('Wave 2 MC: 1D elastic collision conserves both momentum and kinetic energy', () => {
+  const s = solveCollision1D({ m1: 3.5, m2: 1.5, u1: 6, u2: -2, e: 1.0 });
+  assert.equal(s.willCollide, true);
+  assert.ok(Math.abs(s.pAfter - s.pBefore) < 1e-9);
+  assert.ok(Math.abs(s.ekAfter - s.ekBefore) < 1e-9);
+  assert.ok(Math.abs(s.ekLoss) < 1e-9);
+});
+
+test('Wave 2 MC: 1D inelastic ΔEk matches reduced-mass identity 0.5*μ*(u1-u2)^2*(1-e^2)', () => {
+  const m1 = 4; const m2 = 6; const u1 = 5; const u2 = -1; const e = 0.4;
+  const s = solveCollision1D({ m1, m2, u1, u2, e });
+  const mu = (m1 * m2) / (m1 + m2);
+  const expectedLoss = 0.5 * mu * (u1 - u2) * (u1 - u2) * (1 - e * e);
+  assert.ok(Math.abs(s.ekLoss - expectedLoss) < 1e-9);
+});
+
+test('Wave 2 MC: 1D non-colliding case when u1 <= u2 sets willCollide = false', () => {
+  const s = solveCollision1D({ m1: 2, m2: 2, u1: 1, u2: 3, e: 1 });
+  assert.equal(s.willCollide, false);
+});
+
+test('Wave 2 MC: 1D explosion conserves Σp = 0 and satisfies kinetic energy ratio m2/m1', () => {
+  const s = solveExplosion1D({ m1: 1.5, m2: 6.0, springEnergyJ: 40 });
+  assert.ok(Math.abs(s.pTotal) < 1e-9);
+  assert.ok(Math.abs(s.ek1 + s.ek2 - 40) < 1e-9);
+  assert.ok(Math.abs(s.ek1 / s.ek2 - 4.0) < 1e-6);
+});
+
+test('Wave 2 MC: 2D oblique collision conserves px & pz across arbitrary restitution', () => {
+  const s = solveCollision2D({ m1: 2.0, m2: 1.2, u1: 5.0, bRatio: 0.6, e: 0.75 });
+  assert.ok(Math.abs(s.pAfterX - s.pBeforeX) < 1e-6);
+  assert.ok(Math.abs(s.pAfterZ) < 1e-6);
+});
+
+test('Wave 2 MC: 2D equal-mass elastic oblique collision separates at 90 deg', () => {
+  for (const br of [0.25, 0.55, 0.8]) {
+    const s = solveCollision2D({ m1: 1, m2: 1, u1: 4.5, bRatio: br, e: 1.0 });
+    assert.equal(s.isRightAngle, true);
+    assert.ok(Math.abs(s.sepAngleDeg - 90) < 0.2);
+  }
+});
+
+test('Wave 2 MC: Newton cradle real mode conserves energy; hypothetical-wrong violates it', () => {
+  const real = solveNewtonsCradle({ liftCount: 2, mode: 'real', g: 9.8 });
+  const wrong = solveNewtonsCradle({ liftCount: 2, mode: 'hypothetical-wrong', g: 9.8 });
+  assert.equal(real.violatesEnergy, false);
+  assert.ok(Math.abs(real.ekRatioPct - 100) < 1e-6);
+  assert.equal(wrong.violatesEnergy, true);
+  assert.ok(wrong.ekRatioPct >= 199);
+});
+
+test('Wave 2 MC: ballistic pendulum 2-phase conservation under both g = 9.8 and g = 10', () => {
+  for (const g of [9.8, 10]) {
+    const s = solveBallisticPendulum({ bulletMassKg: 0.02, blockMassKg: 1.98, bulletSpeedMs: 300, ropeLengthM: 1.5, g });
+    assert.ok(Math.abs(s.vAfterEmbed - 3.0) < 1e-6);
+    assert.ok(Math.abs(s.maxHeightM - (9 / (2 * g))) < 1e-6);
+  }
+});
+
+test('Wave 2 MC: all 8 mission solvePatch entries pass under both g = 9.8 and g = 10', async () => {
+  const { LAB_MISSIONS, evaluateMission } = await import(pathToFileURL(path.join(ROOT, 'js', 'core', 'missions.js')).href);
+  assert.equal(LAB_MISSIONS.length, 8);
+  for (const g of [9.8, 10]) {
+    for (const m of LAB_MISSIONS) {
+      const res = evaluateMission(m.id, { ...m.solvePatch, g });
+      assert.equal(res.completed, true, `MC mission ${m.id} failed solvePatch under g=${g}`);
+    }
+  }
+});
+
+test('Regression: MC syncs --gg-slider-pct on Quick Bar and programmatic slider updates', () => {
+  const appSrc = fs.readFileSync(path.join(ROOT, 'js', 'app.js'), 'utf8');
+  assert.match(appSrc, /import\s*\{[^}]*syncRangeSliderFills[^}]*\}\s*from\s*'(?:\.\.\/\.\.\/\.\.\/|\.\.\/)share\/aurora-sidebar\.js\?v=13'/);
+  assert.ok(appSrc.includes('syncRangeSliderFills(quickBar)'));
+  assert.ok(appSrc.includes('syncRangeSliderFills(document)'));
 });

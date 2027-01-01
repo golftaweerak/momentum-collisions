@@ -1,7 +1,7 @@
 importScripts('./share/sw-core.js');
 
 const CACHE_PREFIX = 'momentum-collisions-';
-const CACHE_NAME = 'momentum-collisions-v42';
+const CACHE_NAME = 'momentum-collisions-v43';
 
 self.GGieSwCore.initLabServiceWorker({
   cachePrefix: CACHE_PREFIX,
@@ -28,6 +28,7 @@ self.GGieSwCore.initLabServiceWorker({
     './js/render/charts.js',
     './js/render/mini-chart.js',
     './js/render/diagram-2d.js',
-    './js/app.js'
+    './js/app.js',
+    './share/realworld/trajectory-ribbons-3d.js'
   ]
 });

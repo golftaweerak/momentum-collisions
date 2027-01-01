@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="th" class="dark" data-color-mode="dark" data-sim-category="physics">
+<html lang="th" class="dark" data-color-mode="dark" data-sim-category="physics" data-disable-night-vision="true">
 
 <head>
   <meta charset="utf-8">
@@ -8,11 +8,16 @@
   <meta name="theme-color" content="#060b19">
   <meta name="description" content="ห้องปฏิบัติการจำลองโมเมนตัม แรงดล โซนยุบตัว การชน 1 มิติ 2 มิติ เปลลูกตุ้มนิวตัน และลูกตุ้มขีปนศาสตร์">
   <title>โมเมนตัมและการชน — Momentum &amp; Collisions Lab</title>
+  <script>
+    if (/[?&]embed=1(?:&|$)/.test(window.location.search)) {
+      document.documentElement.classList.add('gg-embed-mode', 'pl-embed-mode');
+    }
+  </script>
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" type="image/svg+xml" href="./assets/icon.svg">
   <link rel="stylesheet" href="./share/aurora-shell.css?v=13">
   <link rel="stylesheet" href="./share/physics-lab-shell.css?v=13">
-  <link rel="stylesheet" href="./styles/main.css?v=42">
+  <link rel="stylesheet" href="./styles/main.css?v=43">
 </head>
 
 <body class="pl-stage-view">
@@ -480,33 +485,56 @@
       </div>
       <div class="pl-chart-grid">
         <article class="pl-chart-card pl-chart-card-wide">
-          <h2 id="mcChartConservationTitle">กราฟแท่งเปรียบเทียบโมเมนตัมและพลังงาน (Σp • ΣEk • ΔEloss)</h2>
+          <h2 id="mcChartConservationTitle">กราฟแท่งเปรียบเทียบโมเมนตัมและพลังงาน (Σp • ΣE<sub>k</sub> • ΔE<sub>loss</sub>)</h2>
           <div class="chart-formula" id="mcChartConservationFormula">ΣE<sub>k,ก่อนชน</sub> = ΣE<sub>k</sub> + E<sub>p</sub> + ΔE<sub>loss</sub></div>
           <p id="mcChartConservationSub">เส้นประ 100% แทนค่าก่อนชน ช่วยเชื่อมโยงความต่างระหว่างระบบปิดกับระบบที่มีแรงภายนอก</p>
+          <div class="pl-chart-legend">
+            <span class="pl-leg-item" data-leg="cyan"><i class="pl-sw"></i>โมเมนตัม Σp</span>
+            <span class="pl-leg-item" data-leg="amber"><i class="pl-sw"></i>พลังงานจลน์ ΣE<sub>k</sub></span>
+            <span class="pl-leg-item" data-leg="emerald"><i class="pl-sw"></i>E<sub>p</sub> / E<sub>sp</sub></span>
+            <span class="pl-leg-item" data-leg="orange"><i class="pl-sw"></i>สูญเสีย ΔE<sub>loss</sub></span>
+          </div>
           <canvas id="mcChartConservation" class="pl-chart-canvas"></canvas>
         </article>
         <article class="pl-chart-card">
           <h2>กราฟแรงดล F(t): กำแพงแข็ง vs โซนยุบตัว</h2>
-          <div class="chart-formula" data-latex="F(t) = F_{\max}\sin^2\!\left(\frac{\pi t}{\Delta t}\right),\quad \int_0^{\Delta t} F(t)\,dt = |\Delta p|">F(t) = Fmax·sin²(πt/Δt), ∫F dt = |Δp|</div>
-          <p>พื้นที่ใต้กราฟเท่ากัน (Δp คงที่) แต่ยอดแรงสูงสุดลดลงเมื่อยืดเวลา Δt</p>
+          <div class="chart-formula" data-latex="F(t) = F_{\max}\sin^2\!\left(\frac{\pi t}{\Delta t}\right),\quad \int_0^{\Delta t} F(t)\,dt = |\Delta p|">F(t) = F<sub>max</sub>·sin²(πt/Δt), ∫F dt = |Δp|</div>
+          <div class="pl-chart-legend">
+            <span class="pl-leg-item" data-leg="orange"><i class="pl-sw"></i>กำลังเลือก</span>
+            <span class="pl-leg-item" data-leg="emerald"><i class="pl-sw is-dash"></i>เปรียบเทียบ</span>
+            <span class="pl-leg-item" data-leg="rose"><i class="pl-sw is-dash"></i>ขีดอันตราย 200 kN</span>
+            <span class="pl-leg-item" data-leg="cyan"><i class="pl-sw"></i>เวลาปัจจุบัน</span>
+          </div>
           <canvas id="mcChartImpulse" class="pl-chart-canvas"></canvas>
         </article>
         <article class="pl-chart-card">
           <h2>พลังงานจลน์ที่สูญเสียกับสัมประสิทธิ์ e</h2>
-          <div class="chart-formula" data-latex="\Delta E_{\mathrm{loss}} = \frac{1}{2}\mu (u_1 - u_2)^2 (1 - e^2)">ΔEloss = ½μ(u₁ − u₂)²(1 − e²)</div>
-          <p>โดย μ = m<sub>1</sub>m<sub>2</sub>/(m<sub>1</sub> + m<sub>2</sub>) คือมวลลดทอน • ชนยืดหยุ่น (e = 1) เสีย 0% • ชนติดกัน (e = 0) เสียสูงสุด</p>
+          <div class="chart-formula" data-latex="\Delta E_{\mathrm{loss}} = \frac{1}{2}\mu (u_1 - u_2)^2 (1 - e^2)">ΔE<sub>loss</sub> = ½μ(u<sub>1</sub> − u<sub>2</sub>)²(1 − e²)</div>
+          <p class="pl-chart-note">โดย μ = m<sub>1</sub>m<sub>2</sub>/(m<sub>1</sub> + m<sub>2</sub>) คือมวลลดทอน</p>
+          <div class="pl-chart-legend">
+            <span class="pl-leg-item" data-leg="amber"><i class="pl-sw"></i>สูญเสีย ΔE<sub>k</sub> (%)</span>
+            <span class="pl-leg-item" data-leg="cyan"><i class="pl-sw"></i>ค่า e ปัจจุบัน</span>
+          </div>
           <canvas id="mcChartRestitution" class="pl-chart-canvas"></canvas>
         </article>
         <article class="pl-chart-card">
           <h2>มุมแยกตัวในการชน 2 มิติกับระยะเยื้องศูนย์</h2>
-          <div class="chart-formula" data-latex="m_1 = m_2,\; e = 1,\; \vec{u}_2 = 0,\; 0 < b < 2R \implies \vec{v}_1 \cdot \vec{v}_2 = 0">m₁ = m₂, e = 1, u₂ = 0, 0 &lt; b &lt; 2R ⇒ v₁·v₂ = 0</div>
-          <p>เมื่อ m<sub>1</sub> = m<sub>2</sub>, e = 1, u<sub>2</sub> = 0 และชนแฉลบ (0 &lt; b &lt; 2R) ⇒ มุมแยกตัวคงที่ 90° (กรณีชนตรง b = 0 ลูกที่ 1 หยุดนิ่ง ไม่นิยามมุมแยกตัว)</p>
+          <div class="chart-formula" data-latex="m_1 = m_2,\; e = 1,\; \vec{u}_2 = 0,\; 0 < b < 2R \implies \vec{v}_1 \cdot \vec{v}_2 = 0">m<sub>1</sub> = m<sub>2</sub>, e = 1, u<sub>2</sub> = 0, 0 &lt; b &lt; 2R ⇒ v<sub>1</sub>·v<sub>2</sub> = 0</div>
+          <div class="pl-chart-legend">
+            <span class="pl-leg-item" data-leg="cyan"><i class="pl-sw"></i>มุมแยกตัว (°)</span>
+            <span class="pl-leg-item" data-leg="amber"><i class="pl-sw is-dash"></i>อ้างอิง 90°</span>
+            <span class="pl-leg-item" data-leg="orange"><i class="pl-sw"></i>ตำแหน่ง b ปัจจุบัน</span>
+          </div>
           <canvas id="mcChartAngle2D" class="pl-chart-canvas"></canvas>
         </article>
         <article class="pl-chart-card">
           <h2>ความสูง h ของลูกตุ้มขีปนศาสตร์กับความเร็วกระสุน</h2>
           <div class="chart-formula" data-latex="V = \frac{m}{m+M}u,\quad E_{k,\text{หลังชน}} = \frac{m}{m+M}E_{k0},\quad h = \frac{V^2}{2g}">V = [m/(m+M)]u, E<sub>k,หลังชน</sub> = [m/(m+M)]E<sub>k0</sub>, h = V²/(2g)</div>
-          <p>ช่วง 1 ฝังตัว: อนุรักษ์โมเมนตัมแต่เสีย E<sub>k</sub> เป็นความร้อน • ช่วง 2 แกว่งขึ้น: อนุรักษ์พลังงานกล (E<sub>k</sub> → E<sub>p</sub>)</p>
+          <div class="pl-chart-legend">
+            <span class="pl-leg-item" data-leg="emerald"><i class="pl-sw"></i>ความสูง h(u)</span>
+            <span class="pl-leg-item" data-leg="amber"><i class="pl-sw is-dash"></i>h = L (เริ่มหย่อน)</span>
+            <span class="pl-leg-item" data-leg="orange"><i class="pl-sw"></i>ความเร็ว u ปัจจุบัน</span>
+          </div>
           <canvas id="mcChartBallistic" class="pl-chart-canvas"></canvas>
         </article>
       </div>
@@ -570,7 +598,7 @@
 
   <script type="module">
     import { initAuroraSidebar, toggleColorMode } from './share/aurora-sidebar.js?v=13';
-    import { initMomentumCollisionsApp } from './js/app.js?v=42';
+    import { initMomentumCollisionsApp } from './js/app.js?v=43';
     initMomentumCollisionsApp({ initAuroraSidebar, toggleColorMode });
   </script>
   <div class="pl-term-popover" id="mcTermPopover" role="dialog" aria-modal="false" hidden>
@@ -578,6 +606,7 @@
       <h4 class="pl-term-popover-title">คำศัพท์</h4>
       <button type="button" class="pl-term-popover-close" aria-label="ปิดคำอธิบาย">&times;</button>
     </div>
+    <div class="pl-term-popover-formula" hidden></div>
     <p class="pl-term-popover-body"></p>
   </div>
   <button type="button" class="pl-touch-orbit-pill" id="mcTouchOrbitBtn" aria-pressed="false">แตะเพื่อหมุนมุมกล้อง</button>

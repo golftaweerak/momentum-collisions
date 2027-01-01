@@ -5,18 +5,18 @@
  * Mode 3A aim-line drag, 8 Missions, 10 Scenarios, Split 50:50 & Offline PWA.
  */
 
-import { WALL_PRESETS, computeImpulseSummary, evaluateImpulseTimeline } from './core/physics-impulse.js?v=42';
-import { PRESETS_1D, solveCollision1D, evaluateAirTrackAt, solveExplosion1D } from './core/physics-collision1d.js?v=42';
-import { solveCollision2D, evaluateCollision2DAt, solveNewtonsCradle } from './core/physics-collision2d.js?v=42';
-import { solveBallisticPendulum, evaluateBallisticAt } from './core/physics-ballistic.js?v=42';
-import { QUICK_SCENARIOS, getActiveParamSubview, computeDynamicMechanismSummary, MC_BRIDGE_SCHEMA } from './core/scenarios.js?v=42';
-import { LAB_MISSIONS, GLOSSARY_TERMS, canUnlockMissionSolve, evaluateMission } from './core/missions.js?v=42';
-import { renderOfflineStaticMath, renderOfflineMixedHtml, renderOfflineTexToHtml } from './core/math-render.js?v=42';
+import { WALL_PRESETS, computeImpulseSummary, evaluateImpulseTimeline } from './core/physics-impulse.js?v=43';
+import { PRESETS_1D, solveCollision1D, evaluateAirTrackAt, solveExplosion1D } from './core/physics-collision1d.js?v=43';
+import { solveCollision2D, evaluateCollision2DAt, solveNewtonsCradle } from './core/physics-collision2d.js?v=43';
+import { solveBallisticPendulum, evaluateBallisticAt } from './core/physics-ballistic.js?v=43';
+import { QUICK_SCENARIOS, getActiveParamSubview, computeDynamicMechanismSummary, MC_BRIDGE_SCHEMA } from './core/scenarios.js?v=43';
+import { LAB_MISSIONS, GLOSSARY_TERMS, canUnlockMissionSolve, evaluateMission } from './core/missions.js?v=43';
+import { renderOfflineStaticMath, renderOfflineMixedHtml, renderOfflineTexToHtml } from './core/math-render.js?v=43';
 import { drawStaticBackdrop, getDefaultPhysicsLayers } from '../share/realworld/physics-lab-core.js?v=13';
 import { G_DEFAULT } from '../share/realworld/physics-solvers.js?v=13';
 import { parseSimBridgeParams } from '../share/sim-bridge.js?v=13';
 import { attachSharedLabControls, initPhysicsGoldenUx, syncCameraHintTip } from '../share/physics-lab-shell.js?v=13';
-import { applyExternalThemeSync } from '../share/aurora-sidebar.js?v=13';
+import { applyExternalThemeSync, syncRangeSliderFills } from '../share/aurora-sidebar.js?v=13';
 import {
   registerLabMissions,
   recordMissionComplete,
@@ -26,14 +26,14 @@ import {
   recordSimInteract,
   bindSimInteractListeners
 } from '../share/sim-gamification.js?v=13';
-import { renderMode1Impulse, getLastImpulseScrubberRect, drawImpulseForceGraph } from './render/mode1-impulse.js?v=42';
-import { renderMode2Collision1D } from './render/mode2-collision1d.js?v=42';
-import { renderMode3Collision2D, getLastBilliardAimHandle } from './render/mode3-collision2d.js?v=42';
-import { renderMode4Ballistic, drawBallisticDiagnosticPanel } from './render/mode4-ballistic.js?v=42';
-import { renderModeDiagram2D, getLastDiagramAimHandle } from './render/diagram-2d.js?v=42';
-import { renderLiveCharts } from './render/charts.js?v=42';
-import { renderMiniChart } from './render/mini-chart.js?v=42';
-import { disposeMomentumLab3D } from './render/pbr-lab-engine.js?v=42';
+import { renderMode1Impulse, getLastImpulseScrubberRect, drawImpulseForceGraph } from './render/mode1-impulse.js?v=43';
+import { renderMode2Collision1D } from './render/mode2-collision1d.js?v=43';
+import { renderMode3Collision2D, getLastBilliardAimHandle } from './render/mode3-collision2d.js?v=43';
+import { renderMode4Ballistic, drawBallisticDiagnosticPanel } from './render/mode4-ballistic.js?v=43';
+import { renderModeDiagram2D, getLastDiagramAimHandle } from './render/diagram-2d.js?v=43';
+import { renderLiveCharts } from './render/charts.js?v=43';
+import { renderMiniChart } from './render/mini-chart.js?v=43';
+import { disposeMomentumLab3D } from './render/pbr-lab-engine.js?v=43';
 import { resetCanvasOverlayRects, drawCleanLabel, getCleanLabelColors } from '../share/canvas-labels.js?v=13';
 
 const TIP_KEY = 'mc_tip_dismissed_v1';
@@ -43,7 +43,7 @@ const SPEEDS = [0.1, 0.25, 1, 2];
 
 const SUB_VIEWS = {
   mode1: [
-    { key: '1A', label: 'ทดสอบการชน 3D' },
+    { key: '1A', label: 'ทดสอบการชน' },
     { key: '1B', label: 'กราฟ F-t ซิงก์เวลาจริง' }
   ],
   mode2: [
@@ -55,7 +55,7 @@ const SUB_VIEWS = {
     { key: '3B', label: 'เปลลูกตุ้มนิวตัน' }
   ],
   mode4: [
-    { key: '4A', label: 'ยิงฝังแท่งไม้ 3D' },
+    { key: '4A', label: 'ยิงฝังแท่งไม้' },
     { key: '4B', label: 'วิเคราะห์อนุรักษ์ 2 ช่วง' }
   ]
 };
@@ -188,6 +188,26 @@ export function initMomentumCollisionsApp({ initAuroraSidebar, toggleColorMode }
       }
     }
   });
+
+  // Render glossary formulaLatex in capture phase BEFORE initPhysicsGoldenUx positions popover
+  const mcTermFormulaEl = document.querySelector('#mcTermPopover .pl-term-popover-formula');
+  const syncMcTermFormula = (e) => {
+    if (!mcTermFormulaEl) return;
+    if ((e.type === 'pointerover' || e.type === 'focusin') && document.querySelector('[data-term].is-pinned')) return;
+    const trig = e.target?.closest?.('[data-term]');
+    if (!trig) return;
+    const entry = GLOSSARY_TERMS[trig.getAttribute('data-term')];
+    if (entry?.formulaLatex) {
+      mcTermFormulaEl.innerHTML = renderOfflineTexToHtml(entry.formulaLatex, false);
+      mcTermFormulaEl.hidden = false;
+    } else {
+      mcTermFormulaEl.textContent = '';
+      mcTermFormulaEl.hidden = true;
+    }
+  };
+  document.addEventListener('pointerover', syncMcTermFormula, true);
+  document.addEventListener('focusin', syncMcTermFormula, true);
+  document.addEventListener('click', syncMcTermFormula, true);
 
   const syncAdvancedBadgesFromState = () => {
     goldenUx.syncAdvancedBadges({
@@ -682,6 +702,7 @@ export function initMomentumCollisionsApp({ initAuroraSidebar, toggleColorMode }
     playBtn?.classList.toggle('is-playing', state.playing);
     playBtn?.setAttribute('aria-pressed', String(state.playing));
     playBtn?.setAttribute('aria-label', state.playing ? 'หยุดชั่วคราว' : 'เล่นการจำลอง');
+    syncRangeSliderFills(document);
   }
 
   function renderQuickControls() {
@@ -797,6 +818,7 @@ export function initMomentumCollisionsApp({ initAuroraSidebar, toggleColorMode }
       recordMissionAttempt();
       syncControlsFromState(); renderQuickControls(); updateHudAndReadouts(); drawCurrent();
     }));
+    syncRangeSliderFills(quickBar);
   }
 
   function updateHudAndReadouts() {
@@ -836,10 +858,10 @@ export function initMomentumCollisionsApp({ initAuroraSidebar, toggleColorMode }
         dockStatus.innerHTML = `Δt ${tl.summary.deltaTSec.toFixed(2)} s • ${fShow} kN`;
       } else if (sv === '2A') {
         const s = solveCollision1D({ m1: state.m1, m2: state.m2, u1: state.u1, u2: state.u2, e: state.restitution1d });
-        dockStatus.textContent = `e ${s.e.toFixed(2)} • Ek ${s.ekRetainedPct.toFixed(0)}%`;
+        dockStatus.innerHTML = `e ${s.e.toFixed(2)} • E<sub>k</sub> ${s.ekRetainedPct.toFixed(0)}%`;
       } else if (sv === '2B') {
         const s = solveExplosion1D({ m1: state.expM1, m2: state.expM2, springEnergyJ: state.springEnergyJ });
-        dockStatus.textContent = `Σp 0.00 • |v1/v2| ${s.speedRatio.toFixed(1)}×`;
+        dockStatus.innerHTML = `Σp 0.00 • |v<sub>1</sub>/v<sub>2</sub>| ${s.speedRatio.toFixed(1)}×`;
       } else if (sv === '3A') {
         const s = solveCollision2D({ m1: state.m1_2d, m2: state.m2_2d, u1: state.u1_2d, bRatio: state.bRatio, e: state.restitution2d });
         const isHeadOnStop = Math.abs(s.bRatio) <= 0.03 && s.speed1 <= 1e-4;
@@ -848,7 +870,7 @@ export function initMomentumCollisionsApp({ initAuroraSidebar, toggleColorMode }
           : `มุม ${s.sepAngleDeg.toFixed(1)}° • b ${s.bRatio.toFixed(2)}`;
       } else if (sv === '3B') {
         const s = solveNewtonsCradle({ liftCount: state.cradleLift, mode: state.cradleMode, g: state.g });
-        dockStatus.textContent = `ออก ${s.outCount} ลูก • Ek ${s.ekRatioPct.toFixed(0)}%`;
+        dockStatus.innerHTML = `ออก ${s.outCount} ลูก • E<sub>k</sub> ${s.ekRatioPct.toFixed(0)}%`;
       } else {
         const s = solveBallisticPendulum({ bulletMassKg: state.bulletMassG / 1000, blockMassKg: state.blockMassKg, bulletSpeedMs: state.bulletSpeedMs, ropeLengthM: state.pendulumLenM, g: state.g });
         dockStatus.textContent = s.exceedsHorizontal

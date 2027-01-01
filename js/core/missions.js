@@ -3,35 +3,41 @@
  * Zero DOM / Canvas dependencies. Zero Emoji. Zero Raw LaTeX/Markdown.
  */
 
-import { computeImpulseSummary } from './physics-impulse.js?v=42';
-import { solveCollision1D, solveExplosion1D } from './physics-collision1d.js?v=42';
-import { solveCollision2D, solveNewtonsCradle } from './physics-collision2d.js?v=42';
-import { solveBallisticPendulum } from './physics-ballistic.js?v=42';
+import { computeImpulseSummary } from './physics-impulse.js?v=43';
+import { solveCollision1D, solveExplosion1D } from './physics-collision1d.js?v=43';
+import { solveCollision2D, solveNewtonsCradle } from './physics-collision2d.js?v=43';
+import { solveBallisticPendulum } from './physics-ballistic.js?v=43';
 
 export const GLOSSARY_TERMS = {
   Impulse: {
     title: 'การดลและแรงดล (J, Favg)',
-    body: 'การดลคือการเปลี่ยนโมเมนตัมของวัตถุ J = Δp = m(v − u) = ∫F(t) dt เมื่อยืดเวลาปะทะ Δt ออกไป (เช่น โซนยุบตัวรถ) พื้นที่ใต้กราฟ F–t เท่าเดิม แต่ยอดแรงดลสูงสุด Fmax จะลดลงอย่างมาก'
+    formulaLatex: 'J = \\Delta p = m(v - u) = \\int_0^{\\Delta t} F(t)\\,dt',
+    body: 'การดลคือการเปลี่ยนโมเมนตัมของวัตถุ เมื่อยืดเวลาปะทะ Δt ออกไป (เช่น โซนยุบตัวรถ) พื้นที่ใต้กราฟ F–t เท่าเดิม แต่ยอดแรงดลสูงสุด Fmax จะลดลงอย่างมาก'
   },
   Momentum: {
     title: 'โมเมนตัม (p = mv)',
-    body: 'ปริมาณเวกเตอร์ที่บอกสภาพการเคลื่อนที่ของวัตถุ p = mv มีหน่วย kg·m/s ในระบบปิดที่ไม่มีแรงภายนอกลัพธ์มากระทำ โมเมนตัมรวมก่อนชนและหลังชนจะมีค่าคงที่เสมอ'
+    formulaLatex: '\\vec{p} = m\\vec{v},\\; \\sum\\vec{p}_i = \\sum\\vec{p}_f',
+    body: 'ปริมาณเวกเตอร์ที่บอกสภาพการเคลื่อนที่ของวัตถุ มีหน่วย kg·m/s ในระบบปิดที่ไม่มีแรงภายนอกลัพธ์มากระทำ โมเมนตัมรวมก่อนชนและหลังชนจะมีค่าคงที่เสมอ'
   },
   Restitution: {
     title: 'สัมประสิทธิ์การคืนตัว (e)',
-    body: 'อัตราส่วนความเร็วแยกออกจากกันหลังชนต่อความเร็วเข้าหากันก่อนชนในแนวตั้งฉากผิวสัมผัส e = (v₂ₙ − v₁ₙ)/(u₁ₙ − u₂ₙ) โดย e = 1 คือยืดหยุ่นสมบูรณ์, 0 < e < 1 คือยืดหยุ่นบางส่วน และ e = 0 คือชนติดกัน'
+    formulaLatex: 'e = \\frac{v_{2n} - v_{1n}}{u_{1n} - u_{2n}}',
+    body: 'อัตราส่วนความเร็วแยกออกจากกันหลังชนต่อความเร็วเข้าหากันก่อนชนในแนวตั้งฉากผิวสัมผัส โดย e = 1 คือยืดหยุ่นสมบูรณ์, 0 < e < 1 คือยืดหยุ่นบางส่วน และ e = 0 คือชนติดกัน'
   },
   ElasticInelastic: {
     title: 'การชนยืดหยุ่น vs ไม่ยืดหยุ่น',
+    formulaLatex: '\\Delta E_{\\mathrm{loss}} = \\frac{1}{2}\\mu(u_1 - u_2)^2(1 - e^2)',
     body: 'การชนยืดหยุ่นสมบูรณ์ (e = 1) อนุรักษ์ทั้งโมเมนตัมและพลังงานจลน์ ส่วนการชนไม่ยืดหยุ่น (e < 1) ยังคงอนุรักษ์โมเมนตัม แต่พลังงานจลน์บางส่วนเปลี่ยนเป็นความร้อน เสียง และการเสียรูปถาวร'
   },
   CenterOfMass: {
     title: 'ศูนย์กลางมวล (Center of Mass)',
+    formulaLatex: 'v_{\\mathrm{CM}} = \\frac{\\sum m_i v_i}{\\sum m_i}',
     body: 'ตำแหน่งเฉลี่ยถ่วงน้ำหนักตามมวลของระบบ หากไม่มีแรงภายนอกลัพธ์มากระทำ ความเร็วของศูนย์กลางมวล vCM จะคงที่เสมอแม้เกิดการชนหรือการระเบิดแยกส่วนภายในระบบ'
   },
   BallisticPendulum: {
     title: 'ลูกตุ้มขีปนศาสตร์ (ลูกตุ้มบัลลิสติก / กระสุนฝังเป้าไม้)',
-    body: 'เครื่องมือวัดความเร็วกระสุน แบ่งเป็น 2 ช่วง: ช่วงฝังตัวอนุรักษ์โมเมนตัม V = [m/(m+M)]u (สูญเสีย Ek สูงมาก) และช่วงแกว่งขึ้นอนุรักษ์พลังงานกล h = V²/(2g)'
+    formulaLatex: 'V = \\frac{m}{m+M}u,\\; h = \\frac{V^2}{2g}',
+    body: 'เครื่องมือวัดความเร็วกระสุน แบ่งเป็น 2 ช่วง: ช่วงฝังตัวอนุรักษ์โมเมนตัม (สูญเสีย Ek สูงมาก) และช่วงแกว่งขึ้นอนุรักษ์พลังงานกล'
   }
 };
 

@@ -4,11 +4,12 @@
  * auto-scaled small-loss ΔEk curve, and live current-state marker dots.
  */
 
-import { WALL_PRESETS, evaluateImpulseTimeline, sampleForceCurve } from '../core/physics-impulse.js?v=42';
-import { solveCollision1D } from '../core/physics-collision1d.js?v=42';
-import { solveCollision2D } from '../core/physics-collision2d.js?v=42';
-import { solveBallisticPendulum } from '../core/physics-ballistic.js?v=42';
-import { renderConservationBarsOnCanvas } from './mini-chart.js?v=42';
+import { WALL_PRESETS, evaluateImpulseTimeline, sampleForceCurve } from '../core/physics-impulse.js?v=43';
+import { solveCollision1D } from '../core/physics-collision1d.js?v=43';
+import { solveCollision2D } from '../core/physics-collision2d.js?v=43';
+import { solveBallisticPendulum } from '../core/physics-ballistic.js?v=43';
+import { renderConservationBarsOnCanvas } from './mini-chart.js?v=43';
+import { tokenizeCanvasMath, drawMcMathTokens } from '../core/math-render.js?v=43';
 
 function prepCanvas(canvas) {
   if (!canvas) return null;
@@ -111,18 +112,18 @@ function renderImpulseChart(state, isDark) {
     ctx.restore();
   };
 
-  drawCurve(cAlt, '#10b981', [5, 3]);
-  drawCurve(cActive, '#f97316', []);
+  drawCurve(cAlt, isDark ? '#34d399' : '#047857', [5, 3]);
+  drawCurve(cActive, isDark ? '#fb923c' : '#c2410c', []);
 
   // Live dot synced to timeline progress
   const sim = evaluateImpulseTimeline(state.impulseProgress ?? 0, { ...base, wallType: presetKey, deltaTSec: activeDt });
-  ctx.fillStyle = '#38bdf8';
+  ctx.fillStyle = isDark ? '#38bdf8' : '#0369a1';
   ctx.beginPath();
   ctx.arc(pad.l + (Math.min(maxT, sim.tauSec) / maxT) * pw, h - pad.b - (sim.forceMag / maxF) * ph, 4.5, 0, Math.PI * 2);
   ctx.fill();
 
   const dy = h - pad.b - (200000 / maxF) * ph;
-  ctx.strokeStyle = 'rgba(239, 68, 68, 0.72)';
+  ctx.strokeStyle = isDark ? 'rgba(251, 113, 133, 0.85)' : 'rgba(190, 18, 60, 0.78)';
   ctx.setLineDash([4, 4]);
   ctx.beginPath(); ctx.moveTo(pad.l, dy); ctx.lineTo(w - pad.r, dy); ctx.stroke();
   ctx.setLineDash([]);
@@ -147,12 +148,13 @@ function renderRestitutionChart(state, isDark) {
 
   const { pad, pw, ph } = drawFrame(
     ctx, w, h, isDark,
-    'สัมประสิทธิ์การคืนตัว e', 'สูญเสีย Ek (%)',
+    'สัมประสิทธิ์การคืนตัว e', '',
     [{ frac: 0, label: '0.0' }, { frac: 0.5, label: '0.5' }, { frac: 1, label: '1.0' }],
     [{ frac: 0, label: '0%' }, { frac: 0.5, label: `${(yMax * 0.5).toFixed(0)}%` }, { frac: 1, label: `${yMax.toFixed(0)}%` }]
   );
+  drawMcMathTokens(ctx, tokenizeCanvasMath('สูญเสีย Ek (%)'), 8, 10, isDark ? '#cbd5e1' : '#334155', 10, '600', 'Sarabun, Kanit, sans-serif', 'left', null);
 
-  ctx.strokeStyle = '#f59e0b';
+  ctx.strokeStyle = isDark ? '#fbbf24' : '#b45309';
   ctx.lineWidth = 2.3;
   ctx.beginPath();
   pts.forEach((pt, i) => {
@@ -199,7 +201,7 @@ function renderAngle2DChart(state, isDark) {
   ctx.beginPath(); ctx.moveTo(pad.l, y90); ctx.lineTo(w - pad.r, y90); ctx.stroke();
   ctx.restore();
 
-  ctx.strokeStyle = '#38bdf8';
+  ctx.strokeStyle = isDark ? '#38bdf8' : '#0369a1';
   ctx.lineWidth = 2.3;
   ctx.beginPath();
   for (let i = 0; i <= 50; i += 1) {
@@ -275,7 +277,7 @@ function renderBallisticChart(state, isDark) {
     ctx.fillText(w < 320 ? 'h = L (เชือกเริ่มหย่อน)' : `h = L (${(ropeL * 100).toFixed(0)} cm • เชือกเริ่มหย่อน)`, w - pad.r - 4, yL - 2);
   }
 
-  ctx.strokeStyle = '#10b981';
+  ctx.strokeStyle = isDark ? '#34d399' : '#047857';
   ctx.lineWidth = 2.3;
   ctx.beginPath();
   for (let i = 0; i <= 40; i += 1) {
@@ -333,19 +335,19 @@ export function renderLiveCharts(state, isDark = true) {
     const formEl = document.getElementById('mcChartConservationFormula');
     const subEl = document.getElementById('mcChartConservationSub');
     if (effMode === 'mode1') {
-      if (titleEl) titleEl.textContent = 'ระบบเปิด: แรงดลกำแพงเปลี่ยนโมเมนตัม (Σp • ΣEk • ΔEloss)';
+      if (titleEl) titleEl.innerHTML = 'ระบบเปิด: แรงดลกำแพงเปลี่ยนโมเมนตัม (Σp • ΣE<sub>k</sub> • ΔE<sub>loss</sub>)';
       if (formEl) formEl.innerHTML = 'J = ∫F(t) dt = Δp = m(v − u) • ระบบเปิด กำแพงออกแรงดลเปลี่ยนโมเมนตัม';
       if (subEl) subEl.textContent = 'เส้นประ 100% แทนค่าก่อนชน กำแพงออกแรงภายนอกทำให้โมเมนตัมรวมเปลี่ยนทิศ';
     } else if (effMode === 'mode2' && effSub2 === '2B') {
-      if (titleEl) titleEl.textContent = 'แยกส่วน 1D: Σp = 0 คงตัว • พลังงานสปริง → ΣEk';
+      if (titleEl) titleEl.innerHTML = 'แยกส่วน 1D: Σp = 0 คงตัว • พลังงานสปริง → ΣE<sub>k</sub>';
       if (formEl) formEl.innerHTML = 'Σp = m<sub>1</sub>v<sub>1</sub> + m<sub>2</sub>v<sub>2</sub> = 0 • E<sub>sp</sub> → ΣE<sub>k</sub> เพิ่มขึ้น';
       if (subEl) subEl.textContent = 'พลังงานศักย์สปริงเปลี่ยนเป็นพลังงานจลน์รวม (ไม่ใช่การชนสูญเสียพลังงาน)';
     } else if (effMode === 'mode4') {
-      if (titleEl) titleEl.textContent = 'ลูกตุ้มขีปนศาสตร์: แยก 2 ช่วง (Σp • Ek • Ep • Q)';
+      if (titleEl) titleEl.innerHTML = 'ลูกตุ้มขีปนศาสตร์: แยก 2 ช่วง (Σp • E<sub>k</sub> • E<sub>p</sub> • Q)';
       if (formEl) formEl.innerHTML = 'ช่วง 1 ฝังตัว: อนุรักษ์ Σp เหลือ E<sub>k,หลังชน</sub> = [m/(m+M)]E<sub>k0</sub> • ช่วง 2 แกว่งขึ้น: E<sub>k</sub> → E<sub>p</sub>';
       if (subEl) subEl.textContent = 'ช่วงฝังตัวเสียพลังงานจลน์เป็นความร้อน Q สูงมาก • ช่วงแกว่งขึ้นจึงอนุรักษ์พลังงานกล';
     } else {
-      if (titleEl) titleEl.textContent = 'ระบบปิด: เปรียบเทียบโมเมนตัมและพลังงานจลน์ (Σp • ΣEk • ΔEloss)';
+      if (titleEl) titleEl.innerHTML = 'ระบบปิด: เปรียบเทียบโมเมนตัมและพลังงานจลน์ (Σp • ΣE<sub>k</sub> • ΔE<sub>loss</sub>)';
       if (formEl) formEl.innerHTML = 'Σp<sub>i</sub> = Σp<sub>f</sub> คงตัว • ΣE<sub>k,ก่อนชน</sub> = ΣE<sub>k</sub> + ΔE<sub>loss</sub>';
       if (subEl) subEl.textContent = 'เส้นประ 100% แทนค่าก่อนชน ชนยืดหยุ่น (e = 1) เสียพลังงาน 0%';
     }

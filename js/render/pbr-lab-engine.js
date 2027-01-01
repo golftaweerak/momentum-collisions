@@ -34,6 +34,7 @@ import {
   registerPhysicsSceneDisposer,
   disposePhysicsLabCore
 } from '../../share/realworld/physics-lab-core.js?v=13';
+import { createOrbitRibbon3D, updateOrbitRibbon3D } from '../../share/realworld/trajectory-ribbons-3d.js?v=13';
 
 const scenes = {
   impulse: null,
@@ -665,9 +666,9 @@ function getBilliardScene(renderer) {
   ball2.castShadow = true;
   scene.add(ball1, ball2);
 
-  const aimGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(-2.6, 0.03, 0), new THREE.Vector3(0.4, 0.03, 0)]);
-  const aimLine = new THREE.Line(aimGeo, new THREE.LineDashedMaterial({ color: 0xa5b4fc, dashSize: 0.16, gapSize: 0.12 }));
-  scene.add(aimLine);
+  const aimRibbon = createOrbitRibbon3D(THREE, { maxPoints: 16, width: 0.055, color: 0xa5b4fc, tailColor: 0x818cf8, opacity: 0.78 });
+  const aimPts = [{ x: -2.6, y: 0.032, z: 0 }, { x: 0.4, y: 0.032, z: 0 }];
+  scene.add(aimRibbon);
 
   const aimRing = new THREE.Mesh(
     new THREE.RingGeometry(0.11, 0.16, 24),
@@ -676,13 +677,11 @@ function getBilliardScene(renderer) {
   aimRing.rotation.x = -Math.PI / 2;
   scene.add(aimRing);
 
-  const traj1Geo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 0.035, 0), new THREE.Vector3(1, 0.035, 0)]);
-  const traj1Line = new THREE.Line(traj1Geo, new THREE.LineDashedMaterial({ color: 0x34d399, dashSize: 0.14, gapSize: 0.10 }));
-  traj1Line.visible = false;
-  const traj2Geo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 0.035, 0), new THREE.Vector3(1, 0.035, 0)]);
-  const traj2Line = new THREE.Line(traj2Geo, new THREE.LineDashedMaterial({ color: 0x38bdf8, dashSize: 0.14, gapSize: 0.10 }));
-  traj2Line.visible = false;
-  scene.add(traj1Line, traj2Line);
+  const traj1Ribbon = createOrbitRibbon3D(THREE, { maxPoints: 16, width: 0.062, color: 0x34d399, tailColor: 0x10b981, opacity: 0.88, taperHead: true });
+  const traj1Pts = [{ x: 0, y: 0.036, z: 0 }, { x: 1, y: 0.036, z: 0 }];
+  const traj2Ribbon = createOrbitRibbon3D(THREE, { maxPoints: 16, width: 0.062, color: 0x38bdf8, tailColor: 0x0284c7, opacity: 0.88, taperHead: true });
+  const traj2Pts = [{ x: 0, y: 0.036, z: 0 }, { x: 1, y: 0.036, z: 0 }];
+  scene.add(traj1Ribbon, traj2Ribbon);
 
   const rightAngleGeo = new THREE.BufferGeometry().setFromPoints([
     new THREE.Vector3(0, 0.045, 0), new THREE.Vector3(0.45, 0.045, 0), new THREE.Vector3(0.45, 0.045, 0.45)
@@ -691,7 +690,7 @@ function getBilliardScene(renderer) {
   rightAngleMark.visible = false;
   scene.add(rightAngleMark);
 
-  scenes.billiard = { scene, camera, bench, table, surfaceMat, ball1, ball2, aimLine, aimRing, traj1Line, traj2Line, rightAngleMark };
+  scenes.billiard = { scene, camera, bench, table, surfaceMat, ball1, ball2, aimRibbon, aimPts, aimRing, traj1Ribbon, traj1Pts, traj2Ribbon, traj2Pts, rightAngleMark };
   return scenes.billiard;
 }
 
@@ -716,35 +715,30 @@ export function renderBilliard2DTable3D(ctx, rect, simData, state, cam, isDark) 
   s.ball1.position.set(clamp(simData.x1, -maxX, maxX), r, clamp(simData.z1, -maxZ, maxZ));
   s.ball2.position.set(clamp(simData.x2, -maxX, maxX), r, clamp(simData.z2, -maxZ, maxZ));
 
+  const aspectScale3A = rect.w / Math.max(1, rect.h) < 1.1 ? 1.16 : 1.0;
+  positionOrbitCamera(s.camera, [0, 0.08, 0], { yawDeg: cam.yawDeg ?? -6, pitchDeg: cam.pitchDeg ?? 52, zoom: cam.zoom ?? 1.0 }, 5.7 * aspectScale3A, rect, 1.65);
+
   const ix = simData.contactX1 ?? simData.contactX;
   const iz = simData.contactZ1 ?? simData.contactZ;
-  const aimPos = s.aimLine.geometry.attributes.position;
-  aimPos.setXYZ(0, -2.6, 0.03, sol.b);
-  aimPos.setXYZ(1, ix, 0.03, sol.b);
-  aimPos.needsUpdate = true;
-  s.aimLine.computeLineDistances();
+  s.aimPts[0].x = -2.6; s.aimPts[0].y = 0.032; s.aimPts[0].z = sol.b;
+  s.aimPts[1].x = ix; s.aimPts[1].y = 0.032; s.aimPts[1].z = sol.b;
+  updateOrbitRibbon3D(s.aimRibbon, s.aimPts, { cameraPos: s.camera.position });
   s.aimRing.position.set(-1.6, 0.04, sol.b);
   s.aimRing.visible = simData.phase === 'approach';
 
   const layers = state.layers || {};
-  // Dashed post-collision trajectory rays intersecting at Ball 1's exact impact center (contactX1, contactZ1)
+  // Smooth post-collision trajectory ribbons intersecting at Ball 1's exact impact center
   if (simData.phase === 'after' && sol.speed1 > 0.05 && sol.speed2 > 0.05) {
     const u1x = sol.v1x / sol.speed1; const u1z = sol.v1z / sol.speed1;
     const u2x = sol.v2x / sol.speed2; const u2z = sol.v2z / sol.speed2;
     const rayLen = 2.1;
-    const t1p = s.traj1Line.geometry.attributes.position;
-    t1p.setXYZ(0, ix, 0.035, iz);
-    t1p.setXYZ(1, clamp(ix + u1x * rayLen, -3.15, 3.15), 0.035, clamp(iz + u1z * rayLen, -1.75, 1.75));
-    t1p.needsUpdate = true;
-    s.traj1Line.computeLineDistances();
-    s.traj1Line.visible = true;
+    s.traj1Pts[0].x = ix; s.traj1Pts[0].y = 0.036; s.traj1Pts[0].z = iz;
+    s.traj1Pts[1].x = clamp(ix + u1x * rayLen, -3.15, 3.15); s.traj1Pts[1].y = 0.036; s.traj1Pts[1].z = clamp(iz + u1z * rayLen, -1.75, 1.75);
+    updateOrbitRibbon3D(s.traj1Ribbon, s.traj1Pts, { cameraPos: s.camera.position });
 
-    const t2p = s.traj2Line.geometry.attributes.position;
-    t2p.setXYZ(0, ix, 0.035, iz);
-    t2p.setXYZ(1, clamp(ix + u2x * rayLen, -3.15, 3.15), 0.035, clamp(iz + u2z * rayLen, -1.75, 1.75));
-    t2p.needsUpdate = true;
-    s.traj2Line.computeLineDistances();
-    s.traj2Line.visible = true;
+    s.traj2Pts[0].x = ix; s.traj2Pts[0].y = 0.036; s.traj2Pts[0].z = iz;
+    s.traj2Pts[1].x = clamp(ix + u2x * rayLen, -3.15, 3.15); s.traj2Pts[1].y = 0.036; s.traj2Pts[1].z = clamp(iz + u2z * rayLen, -1.75, 1.75);
+    updateOrbitRibbon3D(s.traj2Ribbon, s.traj2Pts, { cameraPos: s.camera.position });
 
     if (sol.isRightAngle) {
       const k = 0.44;
@@ -758,13 +752,11 @@ export function renderBilliard2DTable3D(ctx, rect, simData, state, cam, isDark) 
       s.rightAngleMark.visible = false;
     }
   } else {
-    s.traj1Line.visible = false;
-    s.traj2Line.visible = false;
+    s.traj1Ribbon.visible = false;
+    s.traj2Ribbon.visible = false;
     s.rightAngleMark.visible = false;
   }
 
-  const aspectScale3A = rect.w / Math.max(1, rect.h) < 1.1 ? 1.16 : 1.0;
-  positionOrbitCamera(s.camera, [0, 0.08, 0], { yawDeg: cam.yawDeg ?? -6, pitchDeg: cam.pitchDeg ?? 52, zoom: cam.zoom ?? 1.0 }, 5.7 * aspectScale3A, rect, 1.65);
   const __comp = compositeRetinaWebGL(ctx, renderer, s.scene, s.camera, rect);
   if (__comp && __comp.rendered === false) return { rendered: false, vectors: [], fbdLabels: [], anchors: {} };
 
