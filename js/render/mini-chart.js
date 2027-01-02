@@ -12,11 +12,11 @@
  *        - Mode 4: h(u) parabola + current dot + h = L slack limit
  */
 
-import { WALL_PRESETS, evaluateImpulseTimeline, sampleForceCurve } from '../core/physics-impulse.js?v=46';
-import { solveCollision1D, evaluateAirTrackAt, evaluateExplosionAt } from '../core/physics-collision1d.js?v=46';
-import { solveCollision2D, evaluateCollision2DAt, solveNewtonsCradle } from '../core/physics-collision2d.js?v=46';
-import { solveBallisticPendulum, evaluateBallisticAt } from '../core/physics-ballistic.js?v=46';
-import { tokenizeCanvasMath, drawMcMathTokens } from '../core/math-render.js?v=46';
+import { WALL_PRESETS, evaluateImpulseTimeline, sampleForceCurve } from '../core/physics-impulse.js?v=47';
+import { solveCollision1D, evaluateAirTrackAt, evaluateExplosionAt } from '../core/physics-collision1d.js?v=47';
+import { solveCollision2D, evaluateCollision2DAt, solveNewtonsCradle } from '../core/physics-collision2d.js?v=47';
+import { solveBallisticPendulum, evaluateBallisticAt } from '../core/physics-ballistic.js?v=47';
+import { tokenizeCanvasMath, drawMcMathTokens } from '../core/math-render.js?v=47';
 
 function prepCanvas(canvas) {
   if (!canvas) return null;
