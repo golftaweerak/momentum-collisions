@@ -6,13 +6,13 @@
 
 import { drawCleanLabel, flushCleanLabels, getCleanLabelColors } from '../../share/canvas-labels.js?v=13';
 import { getTikzPalette, drawProjectedVectorSet } from '../../share/realworld/tikz-diagram-core.js?v=13';
-import { makeCanvasMathOpts } from '../core/math-render.js?v=43';
+import { makeCanvasMathOpts } from '../core/math-render.js?v=44';
 import {
   WALL_PRESETS,
   evaluateImpulseTimeline,
   sampleForceCurve
-} from '../core/physics-impulse.js?v=43';
-import { renderImpulseLab3D } from './pbr-lab-engine.js?v=43';
+} from '../core/physics-impulse.js?v=44';
+import { renderImpulseLab3D } from './pbr-lab-engine.js?v=44';
 
 let lastScrubberRect = null;
 export function getLastImpulseScrubberRect() {
